@@ -54,11 +54,13 @@
    "write": 1
   },
   {
+   "create": 1,
    "read": 1,
    "role": "Sales Manager",
    "select": 1
   },
   {
+   "create": 1,
    "read": 1,
    "role": "Sales Master Manager",
    "select": 1
