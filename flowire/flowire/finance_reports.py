@@ -13,6 +13,7 @@ from frappe.utils import flt, getdate, today
 FINANCE_ROLES = {"System Manager", "Accounts Manager", "Accounts User"}
 
 BUCKETS = ("current", "0-30", "31-60", "61-90", "90+")
+DOCUMENT_DETAIL_LIMIT = 10
 
 
 def _require_finance_roles():
@@ -60,7 +61,13 @@ def _outstanding_invoices(company: str, as_of, doctype: str, party_field: str, n
 						AND COALESCE(item.project, '') != ''
 					LIMIT 1
 				)
-			) AS project
+			) AS project,
+			(
+				SELECT COUNT(DISTINCT item.project)
+				FROM {child} item
+				WHERE item.parent = inv.name
+					AND COALESCE(item.project, '') != ''
+			) AS project_count
 		FROM `tab{doctype}` inv
 		WHERE inv.docstatus = 1
 			AND inv.company = %(company)s
@@ -111,13 +118,29 @@ def _summarise(company: str, as_of: str, doctype: str, party_field: str, name_fi
 				"outstanding": 0.0,
 				"overdue": 0.0,
 				"invoices": 0,
+				"oldest_days_overdue": 0,
+				"shared": False,
 				"buckets": dict.fromkeys(BUCKETS, 0.0),
+				"documents": [],
 			}
 			groups[key] = group
 
 		group["outstanding"] += amount
 		group["buckets"][bucket] += amount
 		group["invoices"] += 1
+		group["oldest_days_overdue"] = max(group["oldest_days_overdue"], days_overdue)
+		group["shared"] = group["shared"] or (row.get("project_count") or 0) > 1
+		if len(group["documents"]) < DOCUMENT_DETAIL_LIMIT:
+			group["documents"].append(
+				{
+					"voucher": row.voucher,
+					"posting_date": row.posting_date,
+					"due_date": due,
+					"outstanding": amount,
+					"days_overdue": days_overdue,
+					"projects": row.get("project_count") or 0,
+				}
+			)
 		bucket_totals[bucket] += amount
 		total += amount
 

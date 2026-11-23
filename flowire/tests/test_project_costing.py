@@ -272,29 +272,6 @@ class TestProjectCostingCalculations(IntegrationTestCase):
 		get_list.assert_not_called()
 
 	def test_executive_summary_uses_company_projects_and_selected_utilization_period(self):
-		project_summaries = [
-			{
-				"project": "PROJECT-1",
-				"project_name": "Project One",
-				"status": "Working",
-				"contract_value": 1000,
-				"actual_revenue": 500,
-				"total_cost": 300,
-				"profit": 200,
-				"warnings": [],
-			},
-			{
-				"project": "PROJECT-2",
-				"project_name": "Project Two",
-				"status": "Completed",
-				"contract_value": 800,
-				"actual_revenue": 400,
-				"total_cost": 450,
-				"profit": -50,
-				"warnings": [],
-			},
-		]
-
 		with (
 			patch("flowire.flowire.project_costing._require_roles"),
 			patch("flowire.flowire.project_costing._require_hrms"),
@@ -308,14 +285,33 @@ class TestProjectCostingCalculations(IntegrationTestCase):
 			patch(
 				"flowire.flowire.project_costing.frappe.get_list",
 				return_value=[
-					frappe._dict({"name": "PROJECT-1"}),
-					frappe._dict({"name": "PROJECT-2"}),
+					frappe._dict({"name": "PROJECT-1", "project_name": "Project One", "status": "Working"}),
+					frappe._dict(
+						{"name": "PROJECT-2", "project_name": "Project Two", "status": "Completed"}
+					),
 				],
 			) as get_list,
+			# The company rollup is priced in bulk, one query per measure, not per project.
 			patch(
-				"flowire.flowire.project_costing.get_project_financials",
-				side_effect=project_summaries,
-			) as get_project_financials,
+				"flowire.flowire.project_costing._bulk_contract_value",
+				return_value={"PROJECT-1": 1000, "PROJECT-2": 800},
+			),
+			patch("flowire.flowire.project_costing._bulk_purchase_order_value", return_value={}),
+			patch(
+				"flowire.flowire.project_costing._bulk_revenue",
+				return_value={"PROJECT-1": 500, "PROJECT-2": 400},
+			),
+			patch("flowire.flowire.project_costing._bulk_purchase_cost", return_value={}),
+			patch("flowire.flowire.project_costing._bulk_expense_cost", return_value={}),
+			patch(
+				"flowire.flowire.project_costing._bulk_labor_cost",
+				return_value={
+					"PROJECT-1": {"labor_cost": 300},
+					"PROJECT-2": {"labor_cost": 450},
+				},
+			),
+			patch("flowire.flowire.project_costing._bulk_progress", return_value={}),
+			patch("flowire.flowire.project_costing._bulk_estimates", return_value={}),
 			patch(
 				"flowire.flowire.project_costing._executive_employee_utilization",
 				return_value={"utilization_percentage": 25},
@@ -330,12 +326,19 @@ class TestProjectCostingCalculations(IntegrationTestCase):
 		get_list.assert_called_once_with(
 			"Project",
 			filters={"company": "COMPANY-1"},
-			fields=["name"],
+			fields=[
+				"name",
+				"project_name",
+				"customer",
+				"company",
+				"status",
+				"expected_start_date",
+				"expected_end_date",
+				"sales_order",
+			],
 			order_by="name asc",
 			limit_page_length=0,
 		)
-		get_project_financials.assert_any_call("PROJECT-1")
-		get_project_financials.assert_any_call("PROJECT-2")
 		employee_utilization.assert_called_once_with(
 			"COMPANY-1",
 			date(2026, 11, 1),

@@ -10,13 +10,21 @@ Registered in ``hooks.py`` as:
     after_migrate = "flowire.setup.install.after_migrate"
 """
 
-from flowire.setup import notifications, project_fields, schema
+from flowire.setup import (
+	guarantee_fields,
+	notifications,
+	project_fields,
+	sales_order_fields,
+	schema,
+)
 
 
 def after_install():
 	"""Fresh site: create the Notifications, Email Templates and fields we ship."""
 	schema.sync()
 	project_fields.sync()
+	guarantee_fields.sync()
+	sales_order_fields.sync()
 	notifications.sync()
 
 
@@ -24,4 +32,6 @@ def after_migrate():
 	"""Every migrate: re-assert them, so an edit made in Desk does not drift."""
 	schema.sync()
 	project_fields.sync()
+	guarantee_fields.sync()
+	sales_order_fields.sync()
 	notifications.sync()

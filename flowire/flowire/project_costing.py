@@ -54,7 +54,7 @@ def _sum_sql(query: str, values) -> float:
 
 
 def _project_contract_value(project: str, sales_order: str | None) -> float:
-	return _sum_sql(
+	order_value = _sum_sql(
 		"""
 		SELECT SUM(soi.base_net_amount)
 		FROM `tabSales Order Item` soi
@@ -72,6 +72,25 @@ def _project_contract_value(project: str, sales_order: str | None) -> float:
 			)
 		""",
 		(project, project, sales_order or ""),
+	)
+	# A project won on a purchase order alone still has a contract value; without this
+	# fallback expected profit would read as a full loss.
+	return order_value or _project_purchase_order_value(project)
+
+
+def _project_purchase_order_value(project: str) -> float:
+	return _sum_sql(
+		"""
+		SELECT SUM(poi.base_net_amount)
+		FROM `tabPurchase Order Item` poi
+		INNER JOIN `tabPurchase Order` po ON po.name = poi.parent
+		WHERE po.docstatus = 1
+			AND (
+				poi.project = %s
+				OR (COALESCE(poi.project, '') = '' AND po.project = %s)
+			)
+		""",
+		(project, project),
 	)
 
 
@@ -326,10 +345,29 @@ def _grouped_totals(query: str, values: dict, field: str = "total") -> dict:
 	}
 
 
-def _bulk_contract_value() -> dict:
+def _window_clause(field: str, start_date, end_date, values: dict) -> str:
+	"""``AND <field> BETWEEN …`` for a report period, or nothing when unbounded.
+
+	``field`` is one of this module's own column expressions, never user input.
+	Filtering here — inside the aggregate — is what keeps a filtered dashboard
+	internally consistent: every block is derived from the same period.
+	"""
+	clause = ""
+	if start_date:
+		clause += f"\n\t\t\tAND {field} >= %(start_date)s"
+		values["start_date"] = start_date
+	if end_date:
+		clause += f"\n\t\t\tAND {field} <= %(end_date)s"
+		values["end_date"] = end_date
+	return clause
+
+
+def _bulk_contract_value(start_date=None, end_date=None) -> dict:
 	"""Submitted Sales Order item value, by item project → order project → linked project."""
+	values: dict = {}
+	window = _window_clause("so.transaction_date", start_date, end_date, values)
 	return _grouped_totals(
-		"""
+		f"""
 		SELECT
 			COALESCE(NULLIF(soi.project, ''), NULLIF(so.project, ''), linked.name) AS project,
 			SUM(soi.base_net_amount) AS total
@@ -339,16 +377,40 @@ def _bulk_contract_value() -> dict:
 			ON linked.sales_order = so.name
 			AND COALESCE(so.project, '') = ''
 			AND COALESCE(soi.project, '') = ''
-		WHERE so.docstatus = 1
+		WHERE so.docstatus = 1{window}
 		GROUP BY 1
 		""",
-		{},
+		values,
 	)
 
 
-def _bulk_revenue() -> dict:
+def _bulk_purchase_order_value(start_date=None, end_date=None) -> dict:
+	"""Submitted Purchase Order value, by line project → order project.
+
+	Only used for projects without a sales order: a project won on a PO alone still has a
+	contract value, so expected profit cannot read as a full loss.
+	"""
+	values: dict = {}
+	window = _window_clause("po.transaction_date", start_date, end_date, values)
 	return _grouped_totals(
-		"""
+		f"""
+		SELECT
+			COALESCE(NULLIF(poi.project, ''), po.project) AS project,
+			SUM(poi.base_net_amount) AS total
+		FROM `tabPurchase Order Item` poi
+		INNER JOIN `tabPurchase Order` po ON po.name = poi.parent
+		WHERE po.docstatus = 1{window}
+		GROUP BY 1
+		""",
+		values,
+	)
+
+
+def _bulk_revenue(start_date=None, end_date=None) -> dict:
+	values: dict = {}
+	window = _window_clause("si.posting_date", start_date, end_date, values)
+	return _grouped_totals(
+		f"""
 		SELECT
 			COALESCE(NULLIF(sii.project, ''), si.project) AS project,
 			SUM(
@@ -359,16 +421,18 @@ def _bulk_revenue() -> dict:
 			) AS total
 		FROM `tabSales Invoice Item` sii
 		INNER JOIN `tabSales Invoice` si ON si.name = sii.parent
-		WHERE si.docstatus = 1
+		WHERE si.docstatus = 1{window}
 		GROUP BY 1
 		""",
-		{},
+		values,
 	)
 
 
-def _bulk_purchase_cost() -> dict:
+def _bulk_purchase_cost(start_date=None, end_date=None) -> dict:
+	values: dict = {}
+	window = _window_clause("pi.posting_date", start_date, end_date, values)
 	return _grouped_totals(
-		"""
+		f"""
 		SELECT
 			COALESCE(NULLIF(pii.project, ''), pi.project) AS project,
 			SUM(
@@ -379,32 +443,38 @@ def _bulk_purchase_cost() -> dict:
 			) AS total
 		FROM `tabPurchase Invoice Item` pii
 		INNER JOIN `tabPurchase Invoice` pi ON pi.name = pii.parent
-		WHERE pi.docstatus = 1
+		WHERE pi.docstatus = 1{window}
 		GROUP BY 1
 		""",
-		{},
+		values,
 	)
 
 
-def _bulk_expense_cost() -> dict:
+def _bulk_expense_cost(start_date=None, end_date=None) -> dict:
+	values: dict = {}
+	window = _window_clause("ec.posting_date", start_date, end_date, values)
 	return _grouped_totals(
-		"""
+		f"""
 		SELECT
 			COALESCE(NULLIF(ecd.project, ''), ec.project) AS project,
 			SUM(ecd.base_sanctioned_amount) AS total
 		FROM `tabExpense Claim Detail` ecd
 		INNER JOIN `tabExpense Claim` ec ON ec.name = ecd.parent
 		WHERE ec.docstatus = 1
-			AND ec.approval_status = 'Approved'
+			AND ec.approval_status = 'Approved'{window}
 		GROUP BY 1
 		""",
-		{},
+		values,
 	)
 
 
-def _bulk_labor_cost() -> dict:
+def _bulk_labor_cost(start_date=None, end_date=None) -> dict:
+	values: dict = {}
+	window = _window_clause(
+		"COALESCE(DATE(td.from_time), ts.start_date)", start_date, end_date, values
+	)
 	rows = frappe.db.sql(
-		"""
+		f"""
 		SELECT
 			td.project AS project,
 			SUM(td.base_costing_amount) AS labor_cost,
@@ -420,10 +490,10 @@ def _bulk_labor_cost() -> dict:
 			) AS unmatched
 		FROM `tabTimesheet Detail` td
 		INNER JOIN `tabTimesheet` ts ON ts.name = td.parent
-		WHERE td.docstatus = 1 AND COALESCE(td.project, '') != ''
+		WHERE td.docstatus = 1 AND COALESCE(td.project, '') != ''{window}
 		GROUP BY td.project
 		""",
-		{},
+		values,
 		as_dict=True,
 	)
 	return {
@@ -435,6 +505,24 @@ def _bulk_labor_cost() -> dict:
 		for row in rows
 		if row.project
 	}
+
+
+def _bulk_hours(start_date=None, end_date=None) -> dict:
+	"""Hours logged per project — the "hours used" measure on the dashboard."""
+	values: dict = {}
+	window = _window_clause(
+		"COALESCE(DATE(td.from_time), ts.start_date)", start_date, end_date, values
+	)
+	return _grouped_totals(
+		f"""
+		SELECT td.project AS project, SUM(td.hours) AS total
+		FROM `tabTimesheet Detail` td
+		INNER JOIN `tabTimesheet` ts ON ts.name = td.parent
+		WHERE td.docstatus = 1 AND COALESCE(td.project, '') != ''{window}
+		GROUP BY td.project
+		""",
+		values,
+	)
 
 
 def _bulk_progress() -> dict:
@@ -505,6 +593,7 @@ def _company_projects_financials(company: str) -> list[dict]:
 		return []
 
 	contract = _bulk_contract_value()
+	purchase_order_value = _bulk_purchase_order_value()
 	revenue = _bulk_revenue()
 	purchase = _bulk_purchase_cost()
 	expense = _bulk_expense_cost()
@@ -526,7 +615,7 @@ def _company_projects_financials(company: str) -> list[dict]:
 			_build_financial_payload(
 				project,
 				currency=currency,
-				contract_value=contract.get(project.name, 0),
+				contract_value=contract.get(project.name) or purchase_order_value.get(project.name, 0),
 				actual_revenue=revenue.get(project.name, 0),
 				labor_cost=labor_row.get("labor_cost", 0),
 				purchase_cost=purchase.get(project.name, 0),
@@ -1371,3 +1460,650 @@ def get_or_create_project_from_opportunity(opportunity: str) -> dict:
 	).insert()
 
 	return {"project": project.name, "created": True}
+
+
+# ─── Sales Order → Project (the only supported chain) ─────────────────────────
+#
+# Opportunity → Sales Order → Project. A project created before its order carries no
+# contract value, and the executive dashboard reports contract value — so the project is
+# created from the submitted order, once, and both records are linked immediately.
+
+
+def _project_name_for_sales_order(doc) -> str:
+	party = doc.get("customer_name") or doc.get("customer") or doc.name
+	return f"{party} – {doc.get('po_no') or doc.name}"
+
+
+def _latest_delivery_date(doc):
+	dates = [row.get("delivery_date") for row in (doc.get("items") or []) if row.get("delivery_date")]
+	return max(dates) if dates else doc.get("delivery_date")
+
+
+def _opportunity_for_sales_order(doc) -> str | None:
+	"""The opportunity this order came from.
+
+	The explicit link wins — a PO number is free text a user can mistype or leave blank, and
+	an order without it would leave the project with no opportunity on the dashboard. The PO
+	number stays as the fallback for orders raised before the link field existed.
+	"""
+	linked = doc.get("custom_opportunity")
+	if linked and frappe.db.exists("Opportunity", linked):
+		return linked
+
+	if not doc.get("po_no") or not frappe.db.has_column("Opportunity", "custom_po_no"):
+		return None
+	filters = {"custom_po_no": doc.po_no}
+	if doc.get("company"):
+		filters["company"] = doc.company
+	return frappe.db.get_value("Opportunity", filters, "name") or frappe.db.get_value(
+		"Opportunity", {"custom_po_no": doc.po_no}, "name"
+	)
+
+
+def _existing_project_for_sales_order(doc) -> str | None:
+	return frappe.db.get_value("Project", {"sales_order": doc.name}, "name")
+
+
+def _mapped_sales_order(opportunity_doc) -> dict:
+	"""ERPNext's own opportunity → order mapper.
+
+	Using the shipped mapper rather than hand-copying fields is what keeps items, taxes,
+	price lists and the customer's defaults identical to what Desk produces, on every ERPNext
+	version. Flowire then overlays only the fields the mapper cannot know about.
+	"""
+	try:
+		from erpnext.selling.doctype.opportunity.opportunity import make_sales_order
+
+		mapped = make_sales_order(opportunity_doc.name)
+		return mapped.as_dict() if hasattr(mapped, "as_dict") else dict(mapped)
+	except Exception:
+		frappe.log_error(
+			title="Flowire: opportunity to sales order mapper",
+			message=f"{opportunity_doc.name}\n{frappe.get_traceback()}",
+		)
+		return {"doctype": "Sales Order"}
+
+
+@frappe.whitelist()
+def get_sales_order_from_opportunity(opportunity: str) -> dict:
+	"""A draft Sales Order carrying everything the opportunity already knows.
+
+	The purpose is to remove typing, not to invent values: the customer, company, the
+	customer's PO number and date, the contract end date and — when the opportunity has
+	them — the items all come across.
+
+	The project is deliberately NOT set. The project is created *by* this order; pre-setting
+	one would either pick the wrong project or leave the order pointing at a project whose
+	contract value comes from somewhere else.
+	"""
+	if not frappe.db.exists("Opportunity", opportunity):
+		frappe.throw(f"Opportunity {opportunity} does not exist.", frappe.DoesNotExistError)
+	if not frappe.has_permission("Opportunity", "read", opportunity):
+		frappe.throw("You do not have permission to view this opportunity.", frappe.PermissionError)
+
+	doc = frappe.get_doc("Opportunity", opportunity)
+	order = _mapped_sales_order(doc)
+
+	# Fields the mapper cannot know: Flowire's bid/PO data and the exact back-link.
+	if doc.get("company"):
+		order["company"] = doc.company
+	if doc.get("opportunity_from") == "Customer" and doc.get("party_name"):
+		order["customer"] = doc.party_name
+	if doc.get("currency"):
+		order.setdefault("currency", doc.currency)
+	if doc.get("custom_po_no"):
+		order["po_no"] = doc.custom_po_no
+	if doc.get("custom_submission_date"):
+		order["po_date"] = doc.custom_submission_date
+		order.setdefault("transaction_date", doc.custom_submission_date)
+	if doc.get("expected_closing") and not order.get("delivery_date"):
+		order["delivery_date"] = doc.expected_closing
+	if frappe.db.has_column("Sales Order", "custom_opportunity"):
+		order["custom_opportunity"] = opportunity
+
+	remarks = f"Raised from Opportunity {opportunity}"
+	if doc.get("custom_po_no"):
+		remarks += f" (customer PO {doc.custom_po_no})"
+	if doc.get("custom_remarks"):
+		remarks += f".\n{doc.custom_remarks}"
+	order["remarks"] = f"{remarks}."
+
+	return order
+
+
+@frappe.whitelist()
+def get_or_create_project_from_sales_order(sales_order: str) -> dict:
+	"""Return the project this order stands for, creating it once if needed."""
+	if not frappe.db.exists("Sales Order", sales_order):
+		frappe.throw(f"Sales Order {sales_order} does not exist.", frappe.DoesNotExistError)
+	if not frappe.has_permission("Sales Order", "read", sales_order):
+		frappe.throw("You do not have permission to view this order.", frappe.PermissionError)
+
+	doc = frappe.get_doc("Sales Order", sales_order)
+	if doc.docstatus != 1:
+		frappe.throw(
+			"Submit the sales order first — a project takes its contract value from it.",
+			frappe.ValidationError,
+		)
+	if not frappe.has_permission("Project", "create"):
+		frappe.throw("You do not have permission to create projects.", frappe.PermissionError)
+
+	return _link_project_to_sales_order(doc)
+
+
+def _link_project_to_sales_order(doc) -> dict:
+	"""Create or adopt the project for a submitted order and link it both ways."""
+	project = doc.get("project") or _existing_project_for_sales_order(doc)
+	created = False
+
+	if not project:
+		opportunity = _opportunity_for_sales_order(doc)
+		values = {
+			"doctype": "Project",
+			"project_name": _project_name_for_sales_order(doc),
+			"status": "Open",
+			"company": doc.get("company"),
+			"customer": doc.get("customer") or None,
+			"sales_order": doc.name,
+			"expected_start_date": doc.get("transaction_date"),
+			"expected_end_date": _latest_delivery_date(doc),
+			"estimated_costing": flt(doc.get("grand_total")),
+			"notes": f"Created from Sales Order {doc.name}"
+			+ (f" (customer PO {doc.po_no})." if doc.get("po_no") else "."),
+		}
+		if opportunity and frappe.db.has_column("Project", "custom_opportunity"):
+			values["custom_opportunity"] = opportunity
+
+		project = frappe.get_doc(values).insert(ignore_permissions=True).name
+		created = True
+
+	# Order → project, on the header and on every line that has none.
+	if doc.get("project") != project:
+		frappe.db.set_value("Sales Order", doc.name, "project", project, update_modified=False)
+		frappe.db.sql(
+			"""
+			UPDATE `tabSales Order Item`
+			SET project = %s
+			WHERE parent = %s AND COALESCE(project, '') = ''
+			""",
+			(project, doc.name),
+		)
+		doc.project = project
+
+	# Project → order, so contract value resolves from either direction.
+	if not frappe.db.get_value("Project", project, "sales_order"):
+		frappe.db.set_value("Project", project, "sales_order", doc.name, update_modified=False)
+	if doc.get("customer") and not frappe.db.get_value("Project", project, "customer"):
+		frappe.db.set_value("Project", project, "customer", doc.customer, update_modified=False)
+
+	return {"project": project, "created": created}
+
+
+def ensure_project_for_sales_order(doc, method=None):
+	"""``Sales Order.on_submit``: create the project, then refresh its cost fields.
+
+	A bookkeeping failure must never block an order from being submitted, so the whole
+	step is contained and logged — the order stays valid and the project can be created
+	afterwards from the order page.
+	"""
+	try:
+		if doc.docstatus == 1 and not doc.get("is_internal_supplier"):
+			_link_project_to_sales_order(doc)
+	except Exception:
+		frappe.log_error(
+			title="Flowire: project from Sales Order",
+			message=f"{doc.get('name')}\n{frappe.get_traceback()}",
+		)
+	finally:
+		refresh_projects_for(doc)
+
+
+# ─── Project 360: the documents behind the numbers ───────────────────────────
+#
+# The P&L panel states a purchase cost; this endpoint answers "which bills?". It returns
+# links, never copies of amounts, so the panel can never drift from the source document.
+
+DOCUMENT_LIMIT = 50
+
+DOCUMENT_GROUPS = (
+	{
+		"key": "sales_orders",
+		"label": "Sales orders",
+		"doctype": "Sales Order",
+		"item_doctype": "Sales Order Item",
+		"date_field": "transaction_date",
+		"party_field": "customer_name",
+		"amount_field": "base_grand_total",
+		"status_field": "status",
+		"extra_fields": ("per_billed",),
+	},
+	{
+		"key": "sales_invoices",
+		"label": "Sales invoices",
+		"doctype": "Sales Invoice",
+		"item_doctype": "Sales Invoice Item",
+		"date_field": "posting_date",
+		"party_field": "customer_name",
+		"amount_field": "base_grand_total",
+		"status_field": "status",
+		"extra_fields": ("outstanding_amount", "due_date"),
+	},
+	{
+		"key": "purchase_orders",
+		"label": "Purchase orders",
+		"doctype": "Purchase Order",
+		"item_doctype": "Purchase Order Item",
+		"date_field": "transaction_date",
+		"party_field": "supplier_name",
+		"amount_field": "base_grand_total",
+		"status_field": "status",
+		"extra_fields": ("per_billed",),
+	},
+	{
+		"key": "purchase_invoices",
+		"label": "Purchase invoices",
+		"doctype": "Purchase Invoice",
+		"item_doctype": "Purchase Invoice Item",
+		"date_field": "posting_date",
+		"party_field": "supplier_name",
+		"amount_field": "base_grand_total",
+		"status_field": "status",
+		"extra_fields": ("outstanding_amount", "due_date"),
+	},
+	{
+		"key": "expense_claims",
+		"label": "Expense claims",
+		"doctype": "Expense Claim",
+		"item_doctype": "Expense Claim Detail",
+		"date_field": "posting_date",
+		"party_field": "employee_name",
+		"amount_field": "total_sanctioned_amount",
+		"status_field": "status",
+		"extra_fields": ("approval_status",),
+	},
+	{
+		"key": "timesheets",
+		"label": "Timesheets",
+		"doctype": "Timesheet",
+		"item_doctype": "Timesheet Detail",
+		"date_field": "start_date",
+		"party_field": "employee_name",
+		"amount_field": "total_costing_amount",
+		"status_field": "status",
+		"extra_fields": ("total_hours",),
+	},
+)
+
+
+@frappe.whitelist()
+def get_project_documents(project: str) -> dict:
+	"""Every document linked to a project, grouped, for the project 360 panel.
+
+	Permission-aware: ``frappe.get_list`` drops rows the caller may not read, so a project
+	manager without invoice rights simply sees an empty sales group rather than an error.
+	"""
+	if not frappe.db.exists("Project", project):
+		frappe.throw(f"Project {project} does not exist.", frappe.DoesNotExistError)
+	if not frappe.has_permission("Project", "read", project):
+		frappe.throw("You do not have permission to view this project.", frappe.PermissionError)
+
+	groups = [_document_group(project, spec) for spec in DOCUMENT_GROUPS]
+	groups.append(_payment_group(project, groups))
+
+	return {
+		"project": project,
+		"currency": frappe.db.get_value(
+			"Project", project, "company"
+		) and frappe.db.get_value(
+			"Company", frappe.db.get_value("Project", project, "company"), "default_currency"
+		),
+		"groups": groups,
+	}
+
+
+def _linked_document_names(doctype: str, item_doctype: str, project: str) -> list[str]:
+	"""Vouchers whose header or any line names the project."""
+	names = set(frappe.get_all(doctype, filters={"project": project}, pluck="name", limit_page_length=0))
+	if item_doctype and frappe.db.exists("DocType", item_doctype):
+		names.update(
+			row["parent"]
+			for row in frappe.get_all(
+				item_doctype,
+				filters={"project": project},
+				fields=["parent"],
+				limit_page_length=0,
+			)
+		)
+	return sorted(names)
+
+
+def _document_group(project: str, spec: dict) -> dict:
+	names = _linked_document_names(spec["doctype"], spec["item_doctype"], project)
+	if not names:
+		return {"key": spec["key"], "label": spec["label"], "rows": [], "count": 0, "amount": 0.0}
+
+	fields = [
+		"name",
+		spec["date_field"],
+		spec["party_field"],
+		spec["amount_field"],
+		spec["status_field"],
+		"docstatus",
+		*spec["extra_fields"],
+	]
+	rows = frappe.get_list(
+		spec["doctype"],
+		filters={"name": ["in", names]},
+		fields=fields,
+		order_by=f"{spec['date_field']} desc",
+		limit_page_length=DOCUMENT_LIMIT,
+	)
+
+	total = _sum_sql(
+		f"SELECT SUM({spec['amount_field']}) FROM `tab{spec['doctype']}` "
+		"WHERE name IN %(names)s AND docstatus = 1",
+		{"names": tuple(names)},
+	)
+
+	return {
+		"key": spec["key"],
+		"label": spec["label"],
+		"doctype": spec["doctype"],
+		"date_field": spec["date_field"],
+		"party_field": spec["party_field"],
+		"amount_field": spec["amount_field"],
+		"status_field": spec["status_field"],
+		"count": len(names),
+		"amount": total,
+		"rows": [
+			{
+				"name": row["name"],
+				"date": row.get(spec["date_field"]),
+				"party": row.get(spec["party_field"]),
+				"amount": flt(row.get(spec["amount_field"])),
+				"status": row.get(spec["status_field"]),
+				"docstatus": row.get("docstatus"),
+				"outstanding": row.get("outstanding_amount"),
+				"due_date": row.get("due_date"),
+				"per_billed": row.get("per_billed"),
+				"approval_status": row.get("approval_status"),
+				"hours": row.get("total_hours"),
+			}
+			for row in rows
+		],
+	}
+
+
+def _payment_group(project: str, groups: list[dict]) -> dict:
+	"""Payments that cleared this project's invoices, or name the project themselves."""
+	invoice_names = []
+	for group in groups:
+		if group["key"] in ("sales_invoices", "purchase_invoices"):
+			invoice_names.extend(row["name"] for row in group["rows"])
+
+	names = set(
+		frappe.get_all("Payment Entry", filters={"project": project}, pluck="name", limit_page_length=0)
+	)
+	if invoice_names:
+		names.update(
+			row["parent"]
+			for row in frappe.get_all(
+				"Payment Entry Reference",
+				filters={"reference_name": ("in", invoice_names)},
+				fields=["parent"],
+				limit_page_length=0,
+			)
+		)
+
+	rows = []
+	if names:
+		rows = frappe.get_list(
+			"Payment Entry",
+			filters={"name": ["in", sorted(names)]},
+			fields=["name", "posting_date", "party", "paid_amount", "payment_type", "status", "docstatus"],
+			order_by="posting_date desc",
+			limit_page_length=DOCUMENT_LIMIT,
+		)
+
+	return {
+		"key": "payments",
+		"label": "Payments",
+		"doctype": "Payment Entry",
+		"date_field": "posting_date",
+		"party_field": "party",
+		"amount_field": "paid_amount",
+		"status_field": "status",
+		"count": len(names),
+		"amount": sum(flt(row["paid_amount"]) for row in rows if row.get("docstatus") == 1),
+		"rows": [
+			{
+				"name": row["name"],
+				"date": row.get("posting_date"),
+				"party": row.get("party"),
+				"amount": flt(row.get("paid_amount")),
+				"status": row.get("status"),
+				"docstatus": row.get("docstatus"),
+				"payment_type": row.get("payment_type"),
+			}
+			for row in rows
+		],
+	}
+
+
+# ─── Payment Entry project derivation ────────────────────────────────────────
+
+def _document_project(doctype: str, name: str) -> str | None:
+	"""The project a document already belongs to: header first, then its first named line."""
+	meta = frappe.get_meta(doctype)
+	if meta.has_field("project"):
+		header = frappe.db.get_value(doctype, name, "project")
+		if header:
+			return header
+
+	for row in meta.get("fields", {"fieldtype": "Table"}):
+		if not frappe.get_meta(row.options).has_field("project"):
+			continue
+		line = frappe.db.get_value(row.options, {"parent": name, "parenttype": doctype}, "project")
+		if line:
+			return line
+	return None
+
+
+def derive_payment_project(doc, method=None):
+	"""Fill a payment's project from the invoice it settles.
+
+	Cash rarely changes cost, but a payment without a project disappears from the project
+	360 view and from cash-by-project reporting. Derived here so nobody has to re-key it,
+	and left alone when the user picked a project deliberately.
+	"""
+	if doc.get("project"):
+		return
+
+	projects = set()
+	for reference in doc.get("references") or []:
+		if reference.get("reference_doctype") and reference.get("reference_name"):
+			project = _document_project(reference.reference_doctype, reference.reference_name)
+			if project:
+				projects.add(project)
+
+	if len(projects) == 1:
+		doc.project = projects.pop()
+
+
+# ─── Data health ─────────────────────────────────────────────────────────────
+#
+# Profitability is only as good as the transactions behind it. These checks surface the
+# conditions that quietly falsify a project's figures, instead of leaving someone to
+# discover them a month later.
+
+HEALTH_ITEM_LIMIT = 8
+STALE_AFTER_DAYS = 7
+
+
+@frappe.whitelist()
+def get_data_health(company: str | None = None) -> dict:
+	"""Checks that, when wrong, make project profit disagree with the ledger."""
+	_require_roles(PROJECT_COSTING_ROLES)
+	company = company or frappe.defaults.get_user_default("Company")
+	if not company:
+		return {"company": None, "checks": [], "counts": {"warnings": 0, "errors": 0}}
+
+	checks = [
+		_setting_health(
+			"Selling Settings",
+			"sales_update_frequency",
+			"Sales invoices update project revenue",
+			"Must be Each Transaction: otherwise submitting or cancelling a sales invoice "
+			"leaves the project's own billed amount stale.",
+		),
+		_setting_health(
+			"Buying Settings",
+			"project_update_frequency",
+			"Purchase invoices update project cost",
+			"Must be Each Transaction: otherwise a cancelled bill never subtracts from the project.",
+		),
+		_uncosted_timesheet_health(company),
+		_unsubmitted_claim_health(company),
+		_missing_rate_health(company),
+		_stale_project_health(company),
+	]
+	return {
+		"company": company,
+		"counts": {
+			"warnings": sum(1 for check in checks if check["status"] == "warning"),
+			"errors": sum(1 for check in checks if check["status"] == "error"),
+		},
+		"checks": checks,
+	}
+
+
+def _setting_health(doctype: str, field: str, title: str, detail: str) -> dict:
+	value = frappe.db.get_single_value(doctype, field)
+	ok = value == "Each Transaction"
+	return {
+		"key": f"{doctype}.{field}",
+		"title": title,
+		"status": "ok" if ok else "warning",
+		"detail": detail,
+		"count": 0 if ok else 1,
+		"items": [] if ok else [{"name": f"{doctype} → {field}", "label": value or "not set"}],
+	}
+
+
+def _health_check(
+	key: str,
+	title: str,
+	detail: str,
+	items_sql: str,
+	count_sql: str,
+	values: dict,
+	error: bool = False,
+) -> dict:
+	params = {**values, "limit": HEALTH_ITEM_LIMIT}
+	items = frappe.db.sql(items_sql, params, as_dict=True)
+	count = int(frappe.db.sql(count_sql, values, as_list=True)[0][0] or 0)
+	return {
+		"key": key,
+		"title": title,
+		"status": "error" if (error and count) else ("warning" if count else "ok"),
+		"detail": detail,
+		"count": count,
+		"items": [
+			{"name": row.get("name"), "label": row.get("label") or ""} for row in items
+		],
+	}
+
+
+def _uncosted_timesheet_health(company: str) -> dict:
+	where = """
+		FROM `tabTimesheet Detail` tsd
+		INNER JOIN `tabTimesheet` ts ON ts.name = tsd.parent
+		WHERE ts.docstatus = 1
+			AND ts.company = %(company)s
+			AND COALESCE(tsd.project, '') != ''
+			AND COALESCE(tsd.costing_rate, 0) = 0
+	"""
+	return _health_check(
+		"uncosted-timesheets",
+		"Timesheet rows submitted without a cost rate",
+		"These rows carry project hours but no cost, so labour is understated. Add an "
+		"Employee Cost Rate effective on or before the work date.",
+		f"SELECT ts.name AS name, ts.employee_name AS label {where} LIMIT %(limit)s",
+		f"SELECT COUNT(*) {where}",
+		{"company": company},
+	)
+
+
+def _unsubmitted_claim_health(company: str) -> dict:
+	where = """
+		FROM `tabExpense Claim` claim
+		INNER JOIN `tabExpense Claim Detail` detail ON detail.parent = claim.name
+		WHERE claim.docstatus = 0
+			AND claim.company = %(company)s
+			AND claim.approval_status = 'Approved'
+			AND COALESCE(detail.project, '') != ''
+	"""
+	return _health_check(
+		"approved-unsubmitted-claims",
+		"Approved expense claims not submitted",
+		"An approved but unsubmitted claim costs the project nothing. Submit it to post the expense.",
+		f"SELECT DISTINCT claim.name AS name, claim.employee_name AS label {where} LIMIT %(limit)s",
+		f"SELECT COUNT(DISTINCT claim.name) {where}",
+		{"company": company},
+	)
+
+
+def _missing_rate_health(company: str) -> dict:
+	where = """
+		FROM `tabTimesheet Detail` tsd
+		INNER JOIN `tabTimesheet` ts ON ts.name = tsd.parent
+		WHERE ts.docstatus = 1
+			AND ts.company = %(company)s
+			AND COALESCE(tsd.project, '') != ''
+			AND NOT EXISTS (
+				SELECT 1 FROM `tabEmployee Cost Rate` rate
+				WHERE rate.employee = ts.employee
+					AND rate.company = %(company)s
+					AND COALESCE(rate.is_active, 0) = 1
+			)
+	"""
+	return _health_check(
+		"employees-without-rate",
+		"Employees logging time without an active cost rate",
+		"Their hours keep costing zero until a rate exists.",
+		f"SELECT DISTINCT ts.employee AS name, ts.employee_name AS label {where} LIMIT %(limit)s",
+		f"SELECT COUNT(DISTINCT ts.employee) {where}",
+		{"company": company},
+		error=True,
+	)
+
+
+def _stale_project_health(company: str) -> dict:
+	if not _has_project_fields():
+		return {
+			"key": "stale-projects",
+			"title": "Project cost fields missing",
+			"status": "error",
+			"detail": "Run the Flowire migrate so the project cost fields exist.",
+			"count": 0,
+			"items": [],
+		}
+
+	cutoff = frappe.utils.add_days(today(), -STALE_AFTER_DAYS)
+	where = """
+		FROM `tabProject`
+		WHERE company = %(company)s
+			AND (
+				custom_flowire_refreshed_on IS NULL
+				OR custom_flowire_refreshed_on < %(cutoff)s
+			)
+	"""
+	return _health_check(
+		"stale-projects",
+		"Project figures not refreshed recently",
+		"A stored project total has not been recomputed for over a week; open the project "
+		"(or refresh it) before relying on the number.",
+		f"SELECT name AS name, COALESCE(project_name, name) AS label {where} LIMIT %(limit)s",
+		f"SELECT COUNT(*) {where}",
+		{"company": company, "cutoff": cutoff},
+	)

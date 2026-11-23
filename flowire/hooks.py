@@ -95,6 +95,10 @@ fixtures = [
 #
 REFRESH_PROJECT_COSTS = "flowire.flowire.project_costing.refresh_projects_for"
 PROJECT_ATTRIBUTION = "flowire.flowire.project_costing.fill_header_project"
+# Opportunity → Sales Order → Project is the only supported chain. A project made before
+# its order has no contract value, so submitting the order creates (or adopts) the project
+# and links both records; the same hook then refreshes the stored cost fields.
+PROJECT_FROM_SALES_ORDER = "flowire.flowire.project_costing.ensure_project_for_sales_order"
 
 # WHEN THIS GOES LIVE, DISABLE THE MATCHING SERVER SCRIPTS IN THE SAME CHANGE.
 # Both sides are idempotent (each checks DocShare first), so a brief overlap is
@@ -112,7 +116,7 @@ doc_events = {
 	# aggregates on these same events; this keeps the Flowire fields in step.
 	"Sales Order": {
 		"validate": PROJECT_ATTRIBUTION,
-		"on_submit": REFRESH_PROJECT_COSTS,
+		"on_submit": PROJECT_FROM_SALES_ORDER,
 		"on_cancel": REFRESH_PROJECT_COSTS,
 	},
 	"Sales Invoice": {
@@ -126,7 +130,11 @@ doc_events = {
 		"on_submit": REFRESH_PROJECT_COSTS,
 		"on_cancel": REFRESH_PROJECT_COSTS,
 	},
-	"Payment Entry": {"on_submit": REFRESH_PROJECT_COSTS, "on_cancel": REFRESH_PROJECT_COSTS},
+	"Payment Entry": {
+		"validate": "flowire.flowire.project_costing.derive_payment_project",
+		"on_submit": REFRESH_PROJECT_COSTS,
+		"on_cancel": REFRESH_PROJECT_COSTS,
+	},
 	"Expense Claim": {"on_submit": REFRESH_PROJECT_COSTS, "on_cancel": REFRESH_PROJECT_COSTS},
 	"Resource Allocation": {
 		"on_update": REFRESH_PROJECT_COSTS,
