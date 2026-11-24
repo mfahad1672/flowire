@@ -105,7 +105,10 @@ PROJECT_FROM_SALES_ORDER = "flowire.flowire.project_costing.ensure_project_for_s
 # survivable, but it does double work and pollutes the error log.
 doc_events = {
 	"Lead": {"on_update": "flowire.crm.sharing.share_with_owner"},
-	"Opportunity": {"on_update": "flowire.crm.sharing.share_with_owner"},
+	"Opportunity": {
+		"validate": "flowire.crm.opportunity_flow.validate_opportunity_stage",
+		"on_update": "flowire.crm.sharing.share_with_owner",
+	},
 	"Timesheet": {
 		"before_validate": "flowire.flowire.project_costing.apply_employee_cost_rates",
 		"before_submit": "flowire.flowire.project_costing.validate_project_timesheet_rates",

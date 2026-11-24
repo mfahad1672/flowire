@@ -75,7 +75,16 @@ def _project_contract_value(project: str, sales_order: str | None) -> float:
 	)
 	# A project won on a purchase order alone still has a contract value; without this
 	# fallback expected profit would read as a full loss.
-	return order_value or _project_purchase_order_value(project)
+	return order_value or _project_purchase_order_value(project) or _project_confirmed_value(project)
+
+
+def _project_confirmed_value(project: str) -> float:
+	"""The value the PM entered when the project was created.
+
+	Last resort only: a submitted Sales Order or Purchase Order always wins, so the figure
+	can never contradict the documents that back it.
+	"""
+	return flt(frappe.db.get_value("Project", project, "estimated_costing"))
 
 
 def _project_purchase_order_value(project: str) -> float:
@@ -585,6 +594,7 @@ def _company_projects_financials(company: str) -> list[dict]:
 			"expected_start_date",
 			"expected_end_date",
 			"sales_order",
+			"estimated_costing",
 		],
 		order_by="name asc",
 		limit_page_length=0,
@@ -615,7 +625,10 @@ def _company_projects_financials(company: str) -> list[dict]:
 			_build_financial_payload(
 				project,
 				currency=currency,
-				contract_value=contract.get(project.name) or purchase_order_value.get(project.name, 0),
+				contract_value=contract.get(project.name)
+				or purchase_order_value.get(project.name)
+				or flt(project.get("estimated_costing"))
+				or 0,
 				actual_revenue=revenue.get(project.name, 0),
 				labor_cost=labor_row.get("labor_cost", 0),
 				purchase_cost=purchase.get(project.name, 0),
@@ -1409,8 +1422,61 @@ def _existing_project_for(opportunity_doc) -> str | None:
 	return frappe.db.get_value("Project", filters, "name")
 
 
+def _project_values_for(opportunity_doc) -> dict:
+	"""The project a PO-received opportunity turns into, before any manual override."""
+	return {
+		"doctype": "Project",
+		"project_name": _project_name_for(opportunity_doc),
+		"status": "Open",
+		"company": opportunity_doc.get("company"),
+		# Project.customer is a Customer link, so only a Customer-based opportunity maps.
+		"customer": opportunity_doc.get("party_name")
+		if opportunity_doc.get("opportunity_from") == "Customer"
+		else None,
+		"expected_start_date": today(),
+		"expected_end_date": opportunity_doc.get("expected_closing"),
+		"estimated_costing": flt(opportunity_doc.get("opportunity_amount")),
+		"custom_opportunity": opportunity_doc.name,
+		"notes": f"Created from Opportunity {opportunity_doc.name} "
+		f"(stage: {opportunity_doc.get('sales_stage')}).",
+	}
+
+
+def clean_project_inputs(values) -> dict:
+	"""Whitelist and validate the figures a PM or accountant typed at creation time.
+
+	The opportunity amount is only an estimate — the PO that arrives later is the truth —
+	so the person creating the project may replace it. Dates are ordered here rather than
+	left to the Project form so the dialog gets a readable message.
+	"""
+	if not isinstance(values, dict) or not values:
+		return {}
+
+	cleaned: dict = {}
+	costing = values.get("estimated_costing")
+	if costing not in (None, ""):
+		cleaned["estimated_costing"] = max(flt(costing), 0)
+
+	for fieldname in ("expected_start_date", "expected_end_date"):
+		if values.get(fieldname):
+			cleaned[fieldname] = getdate(values[fieldname])
+
+	start, end = cleaned.get("expected_start_date"), cleaned.get("expected_end_date")
+	if start and end and end < start:
+		frappe.throw(
+			"Expected end date cannot be before the expected start date.",
+			frappe.ValidationError,
+		)
+
+	notes = values.get("notes")
+	if isinstance(notes, str) and notes.strip():
+		cleaned["notes"] = notes.strip()
+
+	return cleaned
+
+
 @frappe.whitelist()
-def get_or_create_project_from_opportunity(opportunity: str) -> dict:
+def get_or_create_project_from_opportunity(opportunity: str, project_inputs=None) -> dict:
 	"""Return the project this opportunity belongs to, creating it once if needed.
 
 	Idempotent by design: clicking twice, or two users clicking at the same moment, must
@@ -1440,25 +1506,13 @@ def get_or_create_project_from_opportunity(opportunity: str) -> dict:
 	if not frappe.has_permission("Project", "create"):
 		frappe.throw("You do not have permission to create projects.", frappe.PermissionError)
 
-	project = frappe.get_doc(
-		{
-			"doctype": "Project",
-			"project_name": _project_name_for(opportunity_doc),
-			"status": "Open",
-			"company": opportunity_doc.get("company"),
-			# Project.customer is a Customer link, so only a Customer-based opportunity maps.
-			"customer": opportunity_doc.get("party_name")
-			if opportunity_doc.get("opportunity_from") == "Customer"
-			else None,
-			"expected_start_date": today(),
-			"expected_end_date": opportunity_doc.get("expected_closing"),
-			"estimated_costing": flt(opportunity_doc.get("opportunity_amount")),
-			"custom_opportunity": opportunity,
-			"notes": f"Created from Opportunity {opportunity} "
-			f"(stage: {opportunity_doc.get('sales_stage')}).",
-		}
-	).insert()
+	overrides = (
+		frappe.parse_json(project_inputs) if isinstance(project_inputs, str) else project_inputs
+	)
+	values = _project_values_for(opportunity_doc)
+	values.update(clean_project_inputs(overrides))
 
+	project = frappe.get_doc(values).insert()
 	return {"project": project.name, "created": True}
 
 
@@ -1501,7 +1555,20 @@ def _opportunity_for_sales_order(doc) -> str | None:
 
 
 def _existing_project_for_sales_order(doc) -> str | None:
-	return frappe.db.get_value("Project", {"sales_order": doc.name}, "name")
+	"""The project this order stands for, whether the order or the opportunity created it.
+
+	The opportunity lookup is what stops a second project appearing: the project may have
+	been created first (from the PO-received opportunity), in which case the order has no
+	project of its own yet but must attach to that one.
+	"""
+	by_order = frappe.db.get_value("Project", {"sales_order": doc.name}, "name")
+	if by_order:
+		return by_order
+
+	opportunity = _opportunity_for_sales_order(doc)
+	if opportunity:
+		return frappe.db.get_value("Project", {"custom_opportunity": opportunity}, "name")
+	return None
 
 
 def _mapped_sales_order(opportunity_doc) -> dict:
@@ -1591,12 +1658,20 @@ def get_or_create_project_from_sales_order(sales_order: str) -> dict:
 	return _link_project_to_sales_order(doc)
 
 
-def _link_project_to_sales_order(doc) -> dict:
-	"""Create or adopt the project for a submitted order and link it both ways."""
+def _link_project_to_sales_order(doc, allow_create: bool = True) -> dict:
+	"""Create or adopt the project for a submitted order and link it both ways.
+
+	``allow_create=False`` adopts an existing project (found by order or by opportunity)
+	and does nothing at all when there is none — that is the opportunity-driven path, where
+	project creation belongs to the PM.
+	"""
 	project = doc.get("project") or _existing_project_for_sales_order(doc)
 	created = False
 
 	if not project:
+		if not allow_create:
+			return {"project": None, "created": False}
+
 		opportunity = _opportunity_for_sales_order(doc)
 		values = {
 			"doctype": "Project",
@@ -1640,15 +1715,22 @@ def _link_project_to_sales_order(doc) -> dict:
 
 
 def ensure_project_for_sales_order(doc, method=None):
-	"""``Sales Order.on_submit``: create the project, then refresh its cost fields.
+	"""``Sales Order.on_submit``: attach the order to its project, and only create one for
+	an order that came from nowhere.
 
-	A bookkeeping failure must never block an order from being submitted, so the whole
-	step is contained and logged — the order stays valid and the project can be created
-	afterwards from the order page.
+	When the order traces back to an opportunity, the project is created deliberately by
+	whoever holds Project create permission, from the "ready for project creation" list on
+	the Projects page — so here the order is only *linked* to an existing project. An order
+	with no opportunity behind it keeps the old behaviour, because there is no PM queue for
+	it to wait in.
+
+	A bookkeeping failure must never block an order from being submitted, so the whole step
+	is contained and logged — the order stays valid and the link can be made afterwards.
 	"""
 	try:
 		if doc.docstatus == 1 and not doc.get("is_internal_supplier"):
-			_link_project_to_sales_order(doc)
+			from_opportunity = bool(_opportunity_for_sales_order(doc))
+			_link_project_to_sales_order(doc, allow_create=not from_opportunity)
 	except Exception:
 		frappe.log_error(
 			title="Flowire: project from Sales Order",
