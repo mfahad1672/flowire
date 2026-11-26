@@ -99,6 +99,11 @@ PROJECT_ATTRIBUTION = "flowire.flowire.project_costing.fill_header_project"
 # its order has no contract value, so submitting the order creates (or adopts) the project
 # and links both records; the same hook then refreshes the stored cost fields.
 PROJECT_FROM_SALES_ORDER = "flowire.flowire.project_costing.ensure_project_for_sales_order"
+# A submitted order is the PO contract, so its Grand Total is the value the opportunity's
+# guarantee percentage applies to. The guarantee is created as a draft: the sales person
+# records the instrument and submits it, which is the approval.
+PG_GUARANTEE_FROM_SALES_ORDER = "flowire.crm.guarantees.upsert_pg_from_sales_order"
+CANCEL_PG_GUARANTEE = "flowire.crm.guarantees.cancel_pg_from_sales_order"
 
 # WHEN THIS GOES LIVE, DISABLE THE MATCHING SERVER SCRIPTS IN THE SAME CHANGE.
 # Both sides are idempotent (each checks DocShare first), so a brief overlap is
@@ -119,8 +124,9 @@ doc_events = {
 	# aggregates on these same events; this keeps the Flowire fields in step.
 	"Sales Order": {
 		"validate": PROJECT_ATTRIBUTION,
-		"on_submit": PROJECT_FROM_SALES_ORDER,
-		"on_cancel": REFRESH_PROJECT_COSTS,
+		# Project first: the guarantee then records the project the order just created.
+		"on_submit": [PROJECT_FROM_SALES_ORDER, PG_GUARANTEE_FROM_SALES_ORDER],
+		"on_cancel": [REFRESH_PROJECT_COSTS, CANCEL_PG_GUARANTEE],
 	},
 	"Sales Invoice": {
 		"validate": PROJECT_ATTRIBUTION,

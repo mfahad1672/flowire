@@ -16,6 +16,9 @@ details there. Nothing else creates a project as a side effect.
 """
 
 import frappe
+from frappe.utils import flt
+
+from flowire.crm.guarantees import apply_confirmed_guarantees, contract_sales_order
 
 PO_RECEIVED_STAGE = "PO Received"
 WON_STATUS = "Won"
@@ -104,7 +107,13 @@ def validate_opportunity_stage(doc, method=None):
 
 @frappe.whitelist()
 def get_ready_for_project(company: str | None = None) -> dict:
-	"""Opportunities at PO Received with no project yet — the PM's work queue."""
+	"""Opportunities at PO Received with no project yet — the PM's work queue.
+
+	Only those with a submitted Sales Order qualify: the order *is* the PO contract, and it
+	is where the project's contract value and its guarantee come from. An opportunity whose
+	order has not been raised yet is not ready — creating a project from it would open a
+	project with no money behind it.
+	"""
 	if not frappe.has_permission("Project", "create"):
 		frappe.throw("You do not have permission to create projects.", frappe.PermissionError)
 
@@ -120,8 +129,18 @@ def get_ready_for_project(company: str | None = None) -> dict:
 		order_by="modified desc",
 		limit_page_length=0,
 	):
-		if opportunity.get("name") and not _linked_project(opportunity["name"]):
-			rows.append(opportunity)
+		if not opportunity.get("name") or _linked_project(opportunity["name"]):
+			continue
+		order = contract_sales_order(opportunity["name"], company)
+		if not order:
+			continue
+		# The order is the contract: hand the caller its name and value so the UI never has to
+		# guess which order the project will be built from.
+		opportunity["contract_sales_order"] = order
+		opportunity["contract_value"] = flt(
+			frappe.db.get_value("Sales Order", order, "grand_total")
+		)
+		rows.append(opportunity)
 
 	return {
 		"company": company,
@@ -157,6 +176,15 @@ def create_project_from_po(opportunity: str, guarantees=None, project_inputs=Non
 			frappe.ValidationError,
 		)
 
+	# The PO contract is the order. Without one there is no contract value to carry into the
+	# project and no guarantee to track, so the project is refused rather than opened empty.
+	if not contract_sales_order(opportunity, doc.get("company")):
+		frappe.throw(
+			"Submit the Sales Order for this opportunity first: the PO contract is what the "
+			"project's value and its guarantee are read from.",
+			frappe.ValidationError,
+		)
+
 	existing = _linked_project(opportunity)
 	if existing:
 		return {"project": existing, "created": False}
@@ -170,6 +198,11 @@ def create_project_from_po(opportunity: str, guarantees=None, project_inputs=Non
 	project = result["project"]
 
 	_link_sales_order(project, opportunity)
+
+	# The dialog's confirmed figures belong on the documents; the opportunity's fields are
+	# their mirror. Runs after the link so the guarantee can record its project too.
+	apply_confirmed_guarantees(opportunity, values)
+
 	frappe.db.commit()
 	return {"project": project, "created": result.get("created", True)}
 
