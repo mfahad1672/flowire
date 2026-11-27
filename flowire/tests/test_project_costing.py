@@ -10,6 +10,7 @@ from flowire.flowire.doctype.project_cost_estimate.project_cost_estimate import 
 from flowire.flowire.project_costing import (
 	_aggregate_executive_projects,
 	_executive_employee_utilization,
+	_mapped_sales_order,
 	_timesheet_rate_issues,
 	apply_employee_cost_rates,
 	calculate_available_hours,
@@ -18,6 +19,51 @@ from flowire.flowire.project_costing import (
 
 
 class TestProjectCostingCalculations(IntegrationTestCase):
+	def test_mapped_sales_order_copies_the_opportunity_items(self):
+		# ERPNext 16 has no opportunity -> sales order mapper, so the draft is built here.
+		order = _mapped_sales_order(
+			frappe._dict(
+				{
+					"name": "CRM-OPP-TEST",
+					"expected_closing": date(2026, 12, 15),
+					"items": [
+						frappe._dict(
+							{
+								"item_code": "ITEM-1",
+								"item_name": "Widget",
+								"description": "widget line",
+								"qty": 3,
+								"rate": 100,
+								"uom": "Nos",
+								"delivery_date": None,
+							}
+						)
+					],
+				}
+			)
+		)
+
+		self.assertEqual(order["doctype"], "Sales Order")
+		self.assertEqual(len(order["items"]), 1)
+		self.assertEqual(
+			order["items"][0],
+			{
+				"item_code": "ITEM-1",
+				"item_name": "Widget",
+				"description": "widget line",
+				"qty": 3,
+				"rate": 100,
+				"uom": "Nos",
+				"delivery_date": date(2026, 12, 15),
+			},
+		)
+
+	def test_mapped_sales_order_without_items_has_no_lines(self):
+		# An order with no lines cannot be saved; the dialog/button must see the empty list.
+		order = _mapped_sales_order(frappe._dict({"name": "CRM-OPP-TEST", "items": []}))
+
+		self.assertEqual(order["items"], [])
+
 	def test_estimate_totals_include_all_cost_categories(self):
 		values = calculate_estimate_values(
 			{

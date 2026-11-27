@@ -1590,23 +1590,29 @@ def _existing_project_for_sales_order(doc) -> str | None:
 
 
 def _mapped_sales_order(opportunity_doc) -> dict:
-	"""ERPNext's own opportunity → order mapper.
+	"""A Sales Order draft built from the opportunity's own item rows.
 
-	Using the shipped mapper rather than hand-copying fields is what keeps items, taxes,
-	price lists and the customer's defaults identical to what Desk produces, on every ERPNext
-	version. Flowire then overlays only the fields the mapper cannot know about.
+	ERPNext 16 has no opportunity -> sales order mapper. ``make_sales_order`` lived in
+	``erpnext.selling.doctype.opportunity``; v15 moved Opportunity to ``erpnext.crm`` without
+	that function (the chain there is Opportunity -> Quotation -> Sales Order), so importing it
+	failed on every call and the empty draft that came back could not be saved. The order is
+	assembled here from the fields the opportunity actually carries.
 	"""
-	try:
-		from erpnext.selling.doctype.opportunity.opportunity import make_sales_order
-
-		mapped = make_sales_order(opportunity_doc.name)
-		return mapped.as_dict() if hasattr(mapped, "as_dict") else dict(mapped)
-	except Exception:
-		frappe.log_error(
-			title="Flowire: opportunity to sales order mapper",
-			message=f"{opportunity_doc.name}\n{frappe.get_traceback()}",
-		)
-		return {"doctype": "Sales Order"}
+	items = [
+		{
+			"item_code": row.get("item_code"),
+			"item_name": row.get("item_name"),
+			"description": row.get("description"),
+			"qty": row.get("qty") or 1,
+			"rate": row.get("rate"),
+			"uom": row.get("uom"),
+			"delivery_date": row.get("delivery_date")
+			or opportunity_doc.get("expected_closing")
+			or today(),
+		}
+		for row in opportunity_doc.get("items") or []
+	]
+	return {"doctype": "Sales Order", "transaction_date": today(), "items": items}
 
 
 @frappe.whitelist()
