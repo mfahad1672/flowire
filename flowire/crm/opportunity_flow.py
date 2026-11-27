@@ -192,12 +192,20 @@ def create_project_from_po(opportunity: str, guarantees=None, project_inputs=Non
 	values = frappe.parse_json(guarantees) if isinstance(guarantees, str) else (guarantees or {})
 	_apply_guarantees(doc, values)
 
-	from flowire.flowire.project_costing import get_or_create_project_from_opportunity
+	from flowire.flowire.project_costing import (
+		get_or_create_project_from_opportunity,
+		refresh_project_fields,
+	)
 
 	result = get_or_create_project_from_opportunity(opportunity, project_inputs)
 	project = result["project"]
 
 	_link_sales_order(project, opportunity)
+
+	# The order is attached with db.set_value, which runs no doc events, so the stored cost
+	# fields would sit at zero until something else touched the project. Fill them here,
+	# while the contract is known — this is what records custom_contract_value.
+	refresh_project_fields(project)
 
 	# The dialog's confirmed figures belong on the documents; the opportunity's fields are
 	# their mirror. Runs after the link so the guarantee can record its project too.

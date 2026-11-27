@@ -10,6 +10,8 @@ from datetime import timedelta
 import frappe
 from frappe.utils import flt, getdate, now_datetime, today
 
+from flowire.crm.guarantees import contract_sales_order
+
 PROJECT_COSTING_ROLES = {
 	"System Manager",
 	"Accounts Manager",
@@ -1422,20 +1424,36 @@ def _existing_project_for(opportunity_doc) -> str | None:
 	return frappe.db.get_value("Project", filters, "name")
 
 
+def _contract_customer(opportunity_doc, contract: str | None) -> str | None:
+	"""Who the contract is with.
+
+	A Customer-based opportunity already names a customer. A Lead- or Prospect-based one
+	names a lead, which is not a Customer link, so the customer comes from the submitted
+	order that party raised — the same order the contract value is read from.
+	"""
+	if opportunity_doc.get("opportunity_from") == "Customer":
+		return opportunity_doc.get("party_name")
+	if not contract:
+		return None
+	return frappe.db.get_value("Sales Order", contract, "customer")
+
+
 def _project_values_for(opportunity_doc) -> dict:
 	"""The project a PO-received opportunity turns into, before any manual override."""
+	contract = contract_sales_order(opportunity_doc.name, opportunity_doc.get("company"))
+	contract_total = (
+		flt(frappe.db.get_value("Sales Order", contract, "grand_total")) if contract else 0
+	)
 	return {
 		"doctype": "Project",
 		"project_name": _project_name_for(opportunity_doc),
 		"status": "Open",
 		"company": opportunity_doc.get("company"),
-		# Project.customer is a Customer link, so only a Customer-based opportunity maps.
-		"customer": opportunity_doc.get("party_name")
-		if opportunity_doc.get("opportunity_from") == "Customer"
-		else None,
+		"customer": _contract_customer(opportunity_doc, contract),
 		"expected_start_date": today(),
 		"expected_end_date": opportunity_doc.get("expected_closing"),
-		"estimated_costing": flt(opportunity_doc.get("opportunity_amount")),
+		# The PO is the contract; the opportunity amount was only the sales guess.
+		"estimated_costing": contract_total or flt(opportunity_doc.get("opportunity_amount")),
 		"custom_opportunity": opportunity_doc.name,
 		"notes": f"Created from Opportunity {opportunity_doc.name} "
 		f"(stage: {opportunity_doc.get('sales_stage')}).",
