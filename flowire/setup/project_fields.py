@@ -81,12 +81,22 @@ PROJECT_FIELDS = (
 		"description": "Planned hours priced at each employee's effective cost rate.",
 	},
 	{
+		"fieldname": "custom_management_cost",
+		"label": "Management Cost",
+		"fieldtype": "Currency",
+		"insert_after": "custom_planned_labor_cost",
+		# Typed by the project manager, so it is an ordinary editable field — not a
+		# computed one locked behind a permission level.
+		"read_only": 0,
+		"permlevel": 0,
+	},
+	{
 		"fieldname": "custom_flowire_profit",
 		"label": "Profit (incl. expenses)",
 		"fieldtype": "Currency",
-		"insert_after": "custom_planned_labor_cost",
-		"description": "Revenue minus labour, purchase and expense claims. Differs from "
-		"ERPNext's Gross Margin, which ignores expense claims.",
+		"insert_after": "custom_management_cost",
+		"description": "Revenue minus labour, purchase, expenses and management cost. Differs from "
+		"ERPNext's Gross Margin, which ignores expense claims and overhead.",
 	},
 	{
 		"fieldname": "custom_flowire_margin_percent",
@@ -165,15 +175,18 @@ def _ensure(spec: dict) -> int:
 
 
 def _reanchor(spec: dict) -> None:
-	"""Keep the form layout and wording identical on a site where the fields already existed."""
+	"""Keep the form layout, wording and access level identical on a site where the fields already existed."""
 	name = frappe.db.get_value("Custom Field", {"dt": DT, "fieldname": spec["fieldname"]}, "name")
 	if not name:
 		return
 
+	is_layout = spec["fieldtype"] in LAYOUT_TYPES
 	wanted = {
 		"insert_after": spec["insert_after"],
 		"label": spec.get("label"),
 		"description": spec.get("description"),
+		"read_only": 0 if is_layout else spec.get("read_only", 1),
+		"permlevel": 0 if is_layout else spec.get("permlevel", 2),
 	}
 	for field, value in wanted.items():
 		if frappe.db.get_value("Custom Field", name, field) != value:

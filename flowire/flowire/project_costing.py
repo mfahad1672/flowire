@@ -127,20 +127,20 @@ def _project_revenue(project: str) -> float:
 
 
 def _project_purchase_cost(project: str) -> float:
+	"""Money committed to suppliers for this project.
+
+	Read from submitted Purchase Orders, the same way revenue is read from the sales order:
+	one document per side, the one the business actually signs. Invoices follow the orders.
+	"""
 	return _sum_sql(
 		"""
-		SELECT SUM(
-			CASE
-				WHEN pi.is_return = 1 THEN -ABS(pii.base_net_amount)
-				ELSE pii.base_net_amount
-			END
-		)
-		FROM `tabPurchase Invoice Item` pii
-		INNER JOIN `tabPurchase Invoice` pi ON pi.name = pii.parent
-		WHERE pi.docstatus = 1
+		SELECT SUM(poi.base_net_amount)
+		FROM `tabPurchase Order Item` poi
+		INNER JOIN `tabPurchase Order` po ON po.name = poi.parent
+		WHERE po.docstatus = 1
 			AND (
-				pii.project = %s
-				OR (COALESCE(pii.project, '') = '' AND pi.project = %s)
+				poi.project = %s
+				OR (COALESCE(poi.project, '') = '' AND po.project = %s)
 			)
 		""",
 		(project, project),
@@ -162,6 +162,63 @@ def _project_expense_cost(project: str) -> float:
 		""",
 		(project, project),
 	)
+
+
+def assign_expense_project(doc, method=None):
+	"""Attribute an employee's expense claim to the project they are assigned to.
+
+	The allocation already says where an employee's cost belongs, so a claim should not have to
+	repeat it: when the claim names no project and the employee has exactly one allocation
+	covering its dates, that project is used. Overlapping projects are left blank for the
+	claimant to choose — guessing would move cost between projects.
+	"""
+	if doc.get("project"):
+			return
+
+	employee = doc.get("employee")
+	if not employee:
+			return
+
+	dates = [
+			getdate(row.expense_date)
+			for row in (doc.get("expenses") or [])
+			if row.get("expense_date")
+	]
+	if not dates:
+			return
+
+	project = _assigned_project(employee, min(dates), max(dates))
+	if project:
+			doc.project = project
+
+
+def _assigned_project(employee: str, start, end) -> str | None:
+	"""The single project the employee is allocated to across the whole period, if there is one."""
+	rows = frappe.db.sql(
+			"""
+			SELECT DISTINCT project
+			FROM `tabResource Allocation`
+			WHERE employee = %s
+				AND start_date <= %s
+				AND end_date >= %s
+				AND COALESCE(project, '') != ''
+			""",
+			(employee, end, start),
+			as_list=True,
+	)
+	projects = {row[0] for row in rows if row[0]}
+	return projects.pop() if len(projects) == 1 else None
+
+
+def refresh_management_cost(doc, method=None):
+	"""Management cost is typed on the project, so the stored profit has to follow it.
+
+	The other cost inputs arrive through transactions, whose hooks already refresh the
+	project. This one has no transaction behind it.
+	"""
+	if not _has_project_fields():
+			return
+	refresh_project_fields(doc.name)
 
 
 def _project_labor_cost(project: str) -> tuple[float, int, int]:
@@ -218,19 +275,22 @@ def _build_financial_payload(
 	purchase_cost: float,
 	expense_cost: float,
 	progress_percentage: float,
-	budget: float | None,
-	estimate_count: int = 0,
 	uncosted_timesheet_rows: int = 0,
 	unmatched_rate_rows: int = 0,
 	assigned_employees: list | None = None,
+	management_cost: float = 0,
 ) -> dict:
 	"""Assemble the payload shared by the single-project and portfolio endpoints.
 
 	Both paths must agree to the last decimal, so the derived figures live here once
 	rather than in each query strategy.
+
+	Profit is measured against the contract — the submitted sales order, which is the value
+	the bid was won at — not against invoices. Invoicing is a payment milestone, and a project
+	that is fully costed but not yet billed is still profitable or not on its own numbers.
 	"""
-	total_cost = labor_cost + purchase_cost + expense_cost
-	profit = actual_revenue - total_cost
+	total_cost = labor_cost + purchase_cost + expense_cost + management_cost
+	profit = contract_value - total_cost
 	end_date = getdate(project_doc.expected_end_date) if project_doc.expected_end_date else None
 	overdue = bool(
 		end_date
@@ -248,8 +308,6 @@ def _build_financial_payload(
 			f"{unmatched_rate_rows} submitted project timesheet row(s) have no Employee Cost Rate "
 			"effective on the work date."
 		)
-	if estimate_count > 1:
-		warnings.append("More than one Approved cost estimate is linked to this project or Sales Order.")
 
 	return {
 		"project": project_doc.name,
@@ -261,13 +319,11 @@ def _build_financial_payload(
 		"labor_cost": labor_cost,
 		"purchase_cost": purchase_cost,
 		"expense_cost": expense_cost,
+		"management_cost": management_cost,
 		"total_cost": total_cost,
 		"profit": profit,
-		"margin_percentage": profit / actual_revenue * 100 if actual_revenue else None,
+		"margin_percentage": profit / contract_value * 100 if contract_value else None,
 		"is_profitable": profit > 0,
-		"budget": budget,
-		"is_over_budget": total_cost > budget if budget is not None else None,
-		"over_budget_amount": max(total_cost - budget, 0) if budget is not None else None,
 		"start_date": project_doc.expected_start_date,
 		"end_date": project_doc.expected_end_date,
 		"status": project_doc.status,
@@ -287,17 +343,6 @@ def _project_financials(project_doc) -> dict:
 	labor_cost, uncosted_timesheet_rows, unmatched_rate_rows = _project_labor_cost(project)
 	purchase_cost = _project_purchase_cost(project)
 	expense_cost = _project_expense_cost(project)
-
-	estimate_or_filters = [{"project": project}]
-	if project_doc.sales_order:
-		estimate_or_filters.append({"sales_order": project_doc.sales_order})
-	estimates = frappe.get_all(
-		"Project Cost Estimate",
-		filters={"status": "Approved"},
-		or_filters=estimate_or_filters,
-		fields=["estimated_total_cost"],
-		limit_page_length=0,
-	)
 
 	allocations = frappe.get_all(
 		"Resource Allocation",
@@ -339,11 +384,10 @@ def _project_financials(project_doc) -> dict:
 		purchase_cost=purchase_cost,
 		expense_cost=expense_cost,
 		progress_percentage=_project_progress(project),
-		budget=flt(estimates[0].estimated_total_cost) if len(estimates) == 1 else None,
-		estimate_count=len(estimates),
 		uncosted_timesheet_rows=uncosted_timesheet_rows,
 		unmatched_rate_rows=unmatched_rate_rows,
 		assigned_employees=allocations,
+		management_cost=flt(project_doc.get("custom_management_cost")),
 	)
 
 
@@ -441,20 +485,15 @@ def _bulk_revenue(start_date=None, end_date=None) -> dict:
 
 def _bulk_purchase_cost(start_date=None, end_date=None) -> dict:
 	values: dict = {}
-	window = _window_clause("pi.posting_date", start_date, end_date, values)
+	window = _window_clause("po.transaction_date", start_date, end_date, values)
 	return _grouped_totals(
 		f"""
 		SELECT
-			COALESCE(NULLIF(pii.project, ''), pi.project) AS project,
-			SUM(
-				CASE
-					WHEN pi.is_return = 1 THEN -ABS(pii.base_net_amount)
-					ELSE pii.base_net_amount
-				END
-			) AS total
-		FROM `tabPurchase Invoice Item` pii
-		INNER JOIN `tabPurchase Invoice` pi ON pi.name = pii.parent
-		WHERE pi.docstatus = 1{window}
+			COALESCE(NULLIF(poi.project, ''), po.project) AS project,
+			SUM(poi.base_net_amount) AS total
+		FROM `tabPurchase Order Item` poi
+		INNER JOIN `tabPurchase Order` po ON po.name = poi.parent
+		WHERE po.docstatus = 1{window}
 		GROUP BY 1
 		""",
 		values,
@@ -557,47 +596,27 @@ def _bulk_progress() -> dict:
 	}
 
 
-def _bulk_estimates() -> dict:
-	rows = frappe.db.sql(
-		"""
-		SELECT
-			COALESCE(NULLIF(e.project, ''), linked.name) AS project,
-			COUNT(*) AS estimate_count,
-			MAX(e.estimated_total_cost) AS amount
-		FROM `tabProject Cost Estimate` e
-		LEFT JOIN `tabProject` linked
-			ON linked.sales_order = e.sales_order
-			AND COALESCE(e.project, '') = ''
-		WHERE e.status = 'Approved'
-		GROUP BY 1
-		""",
-		{},
-		as_dict=True,
-	)
-	return {
-		row.project: {"count": int(row.estimate_count or 0), "amount": flt(row.amount)}
-		for row in rows
-		if row.project
-	}
-
-
 def _company_projects_financials(company: str) -> list[dict]:
 	"""Every visible project of a company, priced in a fixed number of queries."""
 	currency = frappe.db.get_value("Company", company, "default_currency")
+	fields = [
+		"name",
+		"project_name",
+		"customer",
+		"company",
+		"status",
+		"expected_start_date",
+		"expected_end_date",
+		"sales_order",
+		"estimated_costing",
+	]
+	# Sites that have not synced the Flowire project fields yet must still price their projects.
+	if frappe.db.has_column("Project", "custom_management_cost"):
+		fields.append("custom_management_cost")
 	projects = frappe.get_list(
 		"Project",
 		filters={"company": company},
-		fields=[
-			"name",
-			"project_name",
-			"customer",
-			"company",
-			"status",
-			"expected_start_date",
-			"expected_end_date",
-			"sales_order",
-			"estimated_costing",
-		],
+		fields=fields,
 		order_by="name asc",
 		limit_page_length=0,
 	)
@@ -611,17 +630,14 @@ def _company_projects_financials(company: str) -> list[dict]:
 	expense = _bulk_expense_cost()
 	labor = _bulk_labor_cost()
 	progress = _bulk_progress()
-	estimates = _bulk_estimates()
 
 	rows = []
 	for raw in projects:
 		project = frappe._dict(raw)
 		labor_row = labor.get(project.name) or {}
 		progress_row = progress.get(project.name) or {}
-		estimate_row = estimates.get(project.name) or {}
 		total_tasks = int(progress_row.get("total") or 0)
 		completed = int(progress_row.get("completed") or 0)
-		estimate_count = int(estimate_row.get("count") or 0)
 
 		rows.append(
 			_build_financial_payload(
@@ -636,10 +652,9 @@ def _company_projects_financials(company: str) -> list[dict]:
 				purchase_cost=purchase.get(project.name, 0),
 				expense_cost=expense.get(project.name, 0),
 				progress_percentage=completed / total_tasks * 100 if total_tasks else 0,
-				budget=estimate_row.get("amount") if estimate_count == 1 else None,
-				estimate_count=estimate_count,
 				uncosted_timesheet_rows=labor_row.get("uncosted", 0),
 				unmatched_rate_rows=labor_row.get("unmatched", 0),
+				management_cost=flt(project.get("custom_management_cost")),
 			)
 		)
 	return rows
@@ -1317,7 +1332,7 @@ def refresh_project_fields(project: str) -> dict:
 	frappe.flags.flowire_refreshing_project = True
 	try:
 		project_row = frappe.db.get_value(
-			"Project", project, ["sales_order", "company"], as_dict=True
+			"Project", project, ["sales_order", "company", "custom_management_cost"], as_dict=True
 		)
 		if not project_row:
 			return {}
@@ -1328,8 +1343,9 @@ def refresh_project_fields(project: str) -> dict:
 		purchase_cost = _project_purchase_cost(project)
 		expense_cost = _project_expense_cost(project)
 		planned_hours, planned_labor_cost = _project_planned_labor(project)
+		management_cost = flt(project_row.get("custom_management_cost"))
 
-		total_cost = labor_cost + purchase_cost + expense_cost
+		total_cost = labor_cost + purchase_cost + expense_cost + management_cost
 		profit = actual_revenue - total_cost
 		margin = profit / actual_revenue * 100 if actual_revenue else 0
 
@@ -1739,22 +1755,19 @@ def _link_project_to_sales_order(doc, allow_create: bool = True) -> dict:
 
 
 def ensure_project_for_sales_order(doc, method=None):
-	"""``Sales Order.on_submit``: attach the order to its project, and only create one for
-	an order that came from nowhere.
+	"""``Sales Order.on_submit``: create (or adopt) the project this order stands for.
 
-	When the order traces back to an opportunity, the project is created deliberately by
-	whoever holds Project create permission, from the "ready for project creation" list on
-	the Projects page — so here the order is only *linked* to an existing project. An order
-	with no opportunity behind it keeps the old behaviour, because there is no PM queue for
-	it to wait in.
+	The order is the contract, so submitting it is the moment the project becomes real: the
+	project inherits the customer, the contract value and the opportunity it came from, with
+	no extra click. The "ready for project creation" list stays for the cases where a deal is
+	won but its order has not been raised yet.
 
 	A bookkeeping failure must never block an order from being submitted, so the whole step
 	is contained and logged — the order stays valid and the link can be made afterwards.
 	"""
 	try:
 		if doc.docstatus == 1 and not doc.get("is_internal_supplier"):
-			from_opportunity = bool(_opportunity_for_sales_order(doc))
-			_link_project_to_sales_order(doc, allow_create=not from_opportunity)
+			_link_project_to_sales_order(doc, allow_create=True)
 	except Exception:
 		frappe.log_error(
 			title="Flowire: project from Sales Order",

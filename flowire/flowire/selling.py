@@ -43,7 +43,8 @@ def get_free_text_item() -> dict:
 			"stock_uom": FREE_TEXT_UOM,
 			"is_stock_item": 0,
 			"is_sales_item": 1,
-			"is_purchase_item": 0,
+			# Purchasing is typed the same way, so the same stand-in serves both sides.
+			"is_purchase_item": 1,
 			"include_item_in_manufacturing": 0,
 		}
 	).insert()

@@ -144,11 +144,19 @@ doc_events = {
 		"on_submit": REFRESH_PROJECT_COSTS,
 		"on_cancel": REFRESH_PROJECT_COSTS,
 	},
-	"Expense Claim": {"on_submit": REFRESH_PROJECT_COSTS, "on_cancel": REFRESH_PROJECT_COSTS},
+	"Expense Claim": {
+		# The employee's allocation names the project their cost belongs to; the claim follows it.
+		"validate": "flowire.flowire.project_costing.assign_expense_project",
+		"on_submit": REFRESH_PROJECT_COSTS,
+		"on_cancel": REFRESH_PROJECT_COSTS,
+	},
 	"Resource Allocation": {
 		"on_update": REFRESH_PROJECT_COSTS,
 		"on_trash": REFRESH_PROJECT_COSTS,
 	},
+	# Management cost is entered on the project itself; there is no transaction to hang the
+	# refresh off, so the project's own save triggers it.
+	"Project": {"on_update": "flowire.flowire.project_costing.refresh_management_cost"},
 	"ToDo": {
 		"after_insert": "flowire.crm.sharing.share_on_assignment",
 		"on_update": "flowire.crm.sharing.unshare_on_cancel",

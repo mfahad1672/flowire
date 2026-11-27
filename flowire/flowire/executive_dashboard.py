@@ -486,6 +486,8 @@ def _project_rows(company: str, start_date, end_date, as_of: str) -> list[dict]:
 	]
 	if frappe.db.has_column("Project", "custom_opportunity"):
 		fields.append("custom_opportunity")
+	if frappe.db.has_column("Project", "custom_management_cost"):
+		fields.append("custom_management_cost")
 
 	projects = frappe.get_list(
 		"Project",
@@ -519,7 +521,8 @@ def _project_rows(company: str, start_date, end_date, as_of: str) -> list[dict]:
 		labor_cost = flt((labor.get(project.name) or {}).get("labor_cost"))
 		purchase_cost = purchase.get(project.name, 0)
 		expense_cost = expense.get(project.name, 0)
-		total_cost = labor_cost + purchase_cost + expense_cost
+		management_cost = flt(project.get("custom_management_cost"))
+		total_cost = labor_cost + purchase_cost + expense_cost + management_cost
 
 		sales_row = sales.get(project.name) or {}
 		purchase_row = purchases.get(project.name) or {}
@@ -559,6 +562,7 @@ def _project_rows(company: str, start_date, end_date, as_of: str) -> list[dict]:
 				"hr_cost": labor_cost,
 				"vendor_bills": purchase_cost,
 				"employee_expenses": expense_cost,
+				"management_cost": management_cost,
 				"invoice_to_be_received": unbilled.get(project.name, 0),
 				"invoice_paid": paid.get(project.name, 0),
 				"invoice_unpaid": flt(purchase_row.get("outstanding")),
@@ -922,16 +926,19 @@ def get_executive_dashboard(
 	vendor_bills = _sum(rows, "vendor_bills")
 	hr_cost = _sum(rows, "hr_cost")
 	employee_expenses = _sum(rows, "employee_expenses")
+	management_cost = _sum(rows, "management_cost")
 	invoice_to_be_received = _sum(rows, "invoice_to_be_received")
 	invoice_paid = _sum(rows, "invoice_paid")
 	invoice_unpaid = _sum(rows, "invoice_unpaid")
 	expenses_unpaid = _sum(rows, "expenses_unpaid")
-	committed_cost = round(cost_total + invoice_to_be_received, 2)
+	# Purchases are counted from their orders, so nothing here is "committed but not booked".
+	committed_cost = round(cost_total, 2)
 
 	cost = {
 		"vendor_bills": vendor_bills,
 		"hr_cost": hr_cost,
 		"employee_expenses": employee_expenses,
+		"management_cost": management_cost,
 		"invoice_to_be_received": invoice_to_be_received,
 		"invoice_paid": invoice_paid,
 		"invoice_unpaid": invoice_unpaid,
@@ -944,7 +951,7 @@ def get_executive_dashboard(
 		# Committed: booked plus purchase orders not yet billed, i.e. what the work will
 		# actually cost. Kept separate from `total` on purpose — spending a commitment is not
 		# the same event as posting it, and the two must never be silently swapped.
-		"vendor_committed": round(vendor_bills + invoice_to_be_received, 2),
+		"vendor_committed": round(vendor_bills, 2),
 		"committed": committed_cost,
 	}
 

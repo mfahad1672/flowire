@@ -109,10 +109,11 @@ def validate_opportunity_stage(doc, method=None):
 def get_ready_for_project(company: str | None = None) -> dict:
 	"""Opportunities at PO Received with no project yet — the PM's work queue.
 
-	Only those with a submitted Sales Order qualify: the order *is* the PO contract, and it
-	is where the project's contract value and its guarantee come from. An opportunity whose
-	order has not been raised yet is not ready — creating a project from it would open a
-	project with no money behind it.
+	A Won deal at PO Received belongs here whether or not its order exists yet: that is how
+	the person who raises the order finds the deal. Raising the project still needs a
+	submitted Sales Order — the order *is* the PO contract, and the project's value and its
+	guarantee are read from it — so `contract_sales_order` comes back empty until then and the
+	caller offers "create the order" instead of "create the project".
 	"""
 	if not frappe.has_permission("Project", "create"):
 		frappe.throw("You do not have permission to create projects.", frappe.PermissionError)
@@ -132,13 +133,11 @@ def get_ready_for_project(company: str | None = None) -> dict:
 		if not opportunity.get("name") or _linked_project(opportunity["name"]):
 			continue
 		order = contract_sales_order(opportunity["name"], company)
-		if not order:
-			continue
 		# The order is the contract: hand the caller its name and value so the UI never has to
 		# guess which order the project will be built from.
 		opportunity["contract_sales_order"] = order
-		opportunity["contract_value"] = flt(
-			frappe.db.get_value("Sales Order", order, "grand_total")
+		opportunity["contract_value"] = (
+			flt(frappe.db.get_value("Sales Order", order, "grand_total")) if order else 0
 		)
 		rows.append(opportunity)
 
