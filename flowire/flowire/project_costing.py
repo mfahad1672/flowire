@@ -1404,7 +1404,12 @@ def fill_header_project(doc, method=None):
 
 # ─── Opportunity → Project ────────────────────────────────────────────────────
 
-PO_RECEIVED_STAGE = "PO Received"
+# Which stage means "the contract is won" comes from the CRM Status master, so this
+# module and the gate in `crm/opportunity_flow.py` can never disagree.
+def _awarded_stage() -> str:
+	from flowire.crm.pipeline_rules import awarded_stage
+
+	return awarded_stage()
 
 
 def _project_name_for(opportunity_doc) -> str:
@@ -1522,9 +1527,10 @@ def get_or_create_project_from_opportunity(opportunity: str, project_inputs=None
 		frappe.throw("You do not have permission to view this opportunity.", frappe.PermissionError)
 
 	opportunity_doc = frappe.get_doc("Opportunity", opportunity)
-	if opportunity_doc.get("sales_stage") != PO_RECEIVED_STAGE:
+	awarded = _awarded_stage()
+	if opportunity_doc.get("sales_stage") != awarded:
 		frappe.throw(
-			f"A project can be created once the opportunity stage is {PO_RECEIVED_STAGE}.",
+			f"A project can be created once the opportunity stage is {awarded}.",
 			frappe.ValidationError,
 		)
 

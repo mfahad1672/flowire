@@ -1,14 +1,19 @@
 """Opportunity stage gate and project creation from a received PO.
 
-Two rules, expressed with the fields this site already has — no new DocTypes, no new
-fields, no renamed numbering series:
+Two rules:
 
-* **PO Received needs Won.** ``sales_stage`` may only be set to PO Received once the
-  opportunity is *saved* as Won (``custom_opportunity_status``). Saving Won and PO
-  Received in the same request is allowed; creating a new opportunity straight at
-  PO Received is not.
+* **The awarded stage needs a saved deal.** ``sales_stage`` may not be set to the
+  contract-awarded stage while the opportunity is being created, so a deal cannot be
+  born won. Which stage that is comes from the CRM Status master (the stage whose
+  default status has type ``Awarded``), so renaming it never breaks this file.
 * **A linked opportunity is pinned.** While a project exists for the opportunity, its
-  stage stays PO Received — otherwise the project would outlive the reason it exists.
+  stage stays on the awarded stage — otherwise the project would outlive the reason it
+  exists.
+
+The status is no longer checked here: under the CRM Status model the stage *decides*
+the status, so the awarded stage sets ``Won`` on the same save (`pipeline_rules`).
+Sites that have not run `setup.pipeline.sync` keep the old "must already be Won"
+precondition.
 
 The project itself is created deliberately: whoever holds Project create permission picks
 the opportunity from the "ready for project creation" list and confirms the guarantee
@@ -19,7 +24,13 @@ import frappe
 from frappe.utils import flt
 
 from flowire.crm.guarantees import apply_confirmed_guarantees, contract_sales_order
+from flowire.crm.pipeline_rules import (
+	awarded_stage,
+	is_awarded_stage,
+	pipeline_is_configured,
+)
 
+# Kept only for the pre-migration fallback inside `pipeline_rules.awarded_stage()`.
 PO_RECEIVED_STAGE = "PO Received"
 WON_STATUS = "Won"
 
@@ -69,40 +80,48 @@ def _linked_project(opportunity: str) -> str | None:
 
 
 def validate_opportunity_stage(doc, method=None):
-	"""``Opportunity.validate`` — the Won gate, and the lock once a project exists."""
+	"""``Opportunity.validate`` — the Won gate, and the lock once a project exists.
+
+	Under the CRM Status model the status follows the stage, so "Won" is no longer a
+	separate thing a person can claim: choosing the awarded stage *is* the declaration,
+	and `pipeline_rules` sets the status to Won in the same save. Two guarantees remain,
+	and both still hold:
+
+	* a brand-new opportunity cannot be created straight at the awarded stage, and
+	* once a project exists, the stage stays there.
+	"""
 	stage = doc.get("sales_stage")
+	awarded = awarded_stage()
 
 	if not doc.is_new():
 		saved_stage = frappe.db.get_value("Opportunity", doc.name, "sales_stage")
-		if (
-			saved_stage == PO_RECEIVED_STAGE
-			and stage != PO_RECEIVED_STAGE
-			and _linked_project(doc.name)
-		):
+		if saved_stage == awarded and not is_awarded_stage(stage) and _linked_project(doc.name):
 			frappe.throw(
 				"A project already exists for this opportunity; its stage must stay "
-				f"{PO_RECEIVED_STAGE}.",
+				f"{awarded}.",
 				frappe.ValidationError,
 			)
 
-	if stage != PO_RECEIVED_STAGE:
+	if not is_awarded_stage(stage):
 		return
 
 	if doc.is_new():
 		frappe.throw(
-			f"{PO_RECEIVED_STAGE} cannot be set while creating an opportunity. "
-			"Save it first, then mark it Won.",
+			f"{awarded} cannot be set while creating an opportunity. "
+			"Save it first, then move it forward.",
 			frappe.ValidationError,
 		)
 
-	saved_status = frappe.db.get_value("Opportunity", doc.name, "custom_opportunity_status")
-	# Saving Won and PO Received together is fine; skipping Won is not.
-	if saved_status != WON_STATUS and doc.get("custom_opportunity_status") != WON_STATUS:
-		frappe.throw(
-			f"{PO_RECEIVED_STAGE} can only be set when the opportunity is {WON_STATUS}. "
-			f"Set the status to {WON_STATUS} and save first.",
-			frappe.ValidationError,
-		)
+	# Pre-migration sites have no stage→status rule, so the old Won precondition is the
+	# only thing stopping a deal jumping straight to the awarded stage.
+	if not pipeline_is_configured():
+		saved_status = frappe.db.get_value("Opportunity", doc.name, "custom_opportunity_status")
+		if saved_status != WON_STATUS and doc.get("custom_opportunity_status") != WON_STATUS:
+			frappe.throw(
+				f"{awarded} can only be set when the opportunity is {WON_STATUS}. "
+				f"Set the status to {WON_STATUS} and save first.",
+				frappe.ValidationError,
+			)
 
 
 @frappe.whitelist()
@@ -118,7 +137,7 @@ def get_ready_for_project(company: str | None = None) -> dict:
 	if not frappe.has_permission("Project", "create"):
 		frappe.throw("You do not have permission to create projects.", frappe.PermissionError)
 
-	filters = {"sales_stage": PO_RECEIVED_STAGE}
+	filters = {"sales_stage": awarded_stage()}
 	if company:
 		filters["company"] = company
 
@@ -169,9 +188,9 @@ def create_project_from_po(opportunity: str, guarantees=None, project_inputs=Non
 		frappe.throw("You do not have permission to create projects.", frappe.PermissionError)
 
 	doc = frappe.get_doc("Opportunity", opportunity)
-	if doc.get("sales_stage") != PO_RECEIVED_STAGE:
+	if not is_awarded_stage(doc.get("sales_stage")):
 		frappe.throw(
-			f"A project can be created once the opportunity stage is {PO_RECEIVED_STAGE}.",
+			f"A project can be created once the opportunity stage is {awarded_stage()}.",
 			frappe.ValidationError,
 		)
 

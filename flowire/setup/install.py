@@ -13,6 +13,7 @@ Registered in ``hooks.py`` as:
 from flowire.setup import (
 	guarantee_fields,
 	notifications,
+	pipeline,
 	project_fields,
 	sales_order_fields,
 	schema,
@@ -25,6 +26,7 @@ def after_install():
 	project_fields.sync()
 	guarantee_fields.sync()
 	sales_order_fields.sync()
+	pipeline.sync()
 	notifications.sync()
 
 
@@ -34,4 +36,5 @@ def after_migrate():
 	project_fields.sync()
 	guarantee_fields.sync()
 	sales_order_fields.sync()
+	pipeline.sync()
 	notifications.sync()

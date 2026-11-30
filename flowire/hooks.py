@@ -109,9 +109,16 @@ CANCEL_PG_GUARANTEE = "flowire.crm.guarantees.cancel_pg_from_sales_order"
 # Both sides are idempotent (each checks DocShare first), so a brief overlap is
 # survivable, but it does double work and pollutes the error log.
 doc_events = {
-	"Lead": {"on_update": "flowire.crm.sharing.share_with_owner"},
+	"Lead": {
+		"validate": "flowire.crm.pipeline_rules.validate_pipeline",
+		"on_update": "flowire.crm.sharing.share_with_owner",
+	},
 	"Opportunity": {
-		"validate": "flowire.crm.opportunity_flow.validate_opportunity_stage",
+		# Stage decides status first, then the Won gate and the project lock.
+		"validate": [
+			"flowire.crm.pipeline_rules.validate_pipeline",
+			"flowire.crm.opportunity_flow.validate_opportunity_stage",
+		],
 		"on_update": "flowire.crm.sharing.share_with_owner",
 	},
 	"Timesheet": {
