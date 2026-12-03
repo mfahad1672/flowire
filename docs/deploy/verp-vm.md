@@ -168,6 +168,55 @@ worker.error.log       0 errors after the restart
 DB was not migrated — there the route has no workspace until someone runs
 `bench --site flowirerp.netlogg.ai migrate`.
 
+## Incident 2026-12-03 — follow-up: `:8086` (flowirerp) dropped sessions too
+
+**Reported after the fix above:** "`http://4.193.107.21:8086` is also timing out over and over".
+Same root cause seen from the other side — the shared `4.193.107.21` cookie jar only works if
+**at most one site on that host writes `sid`**, and until the redirect went in, both did.
+
+**Which listener on the bare IP actually stamps the cookie** (curl, `Host: 4.193.107.21`, browser UA):
+
+| Port | Response | `Set-Cookie: sid` |
+|---|---|---|
+| `:80` | 404 | no |
+| `:443` | 400 | no |
+| `:8001` / `:8002` (gunicorn/socketio bindings) | 404 | no |
+| `:8084` / `:8087` (CRM Next.js frontends) | 307 → `/login` | no — also not on `/login`, `/api/method/ping` or `get_logged_user` |
+| `:8085` (verp) | 301 → `verp.netlogg.com:8085` | no (browser UA); `sid=Guest` for API clients by design |
+| `:8086` (flowirerp) | 200 | **yes** |
+
+So `:8086` is now the only site writing `sid` for the bare-IP host, and the browser redirect on
+`:8085` is what stops it from being stomped.
+
+**Hold test (flowirerp, measured).** Temporary user on `flowirerp.netlogg.ai`, `POST /api/method/login`
+at `Host: 4.193.107.21:8086`, then 12 rounds over 60 s — each round sent a **browser-UA request to
+`:8085/desk`** (what an open verp tab does) and then checked `get_logged_user` + a `get_count` API call:
+
+```text
+:8085=301 every round   logged_user=tmpdiag8086@example.com   count_api=200
+alive 12/12, lost 0/12
+```
+
+Negative control: a guest `GET /login` on `:8086` **with a valid session** does *not* stamp `sid`
+(Frappe answers `/app` instead), so the stomp requires a request that is genuinely guest.
+
+**Browser check.** `http://4.193.107.21:8085/` → `301` → `verp.netlogg.com:8085`, styled login page.
+`http://4.193.107.21:8086/` → styled login page, 12 resources, 0 with status ≥ 400,
+0 console errors, form present.
+
+**Separate finding (not changed — policy decision).** Every user on both sites has
+`simultaneous_sessions = 2`. A third concurrent login invalidates the oldest session, which the user
+experiences as "logged out again". Leave it, or raise it deliberately:
+`bench --site <site> set-value "User" "<user>" simultaneous_sessions 0`.
+
+**Left to the person.** `flowirerp.netlogg.com` does not resolve (checked `flowirerp.netlogg.com`,
+`flowirerp.netlogg.ai`, `flowire.netlogg.com` — all NXDOMAIN; only `verp`/`erp`/`crm`.netlogg.com
+do). Add a DNS A record → `4.193.107.21` and flowirerp can move off the bare IP too, retiring the
+last shared-host cookie scope.
+
+Diagnostics: temp user `tmpdiag8086@example.com` and its sessions **deleted** (verified `users 0,
+sessions 0`). Scripts: `/tmp/hold8086.sh` on the VM.
+
 ## Rollback
 
 ```bash
