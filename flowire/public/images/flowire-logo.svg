@@ -1,0 +1,6 @@
+# Flowire — dock/app branding mark (used by add_to_apps_screen)
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Flowire">
+  <rect width="64" height="64" rx="14" fill="#1F2937"/>
+  <path d="M20 15h26v8.5H29.5v6.5H43v8.5H29.5V49H20z" fill="#FFFFFF"/>
+  <circle cx="46" cy="46" r="6" fill="#38BDF8"/>
+</svg>

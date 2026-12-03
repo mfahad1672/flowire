@@ -19,6 +19,23 @@ app_license = "proprietary"
 # ToDo), so erpnext must be installed first.
 required_apps = ["erpnext"]
 
+# ─── Apps screen ─────────────────────────────────────────────────────────────
+#
+# Without this hook the app is installed (and its doctypes work) but it never
+# appears on the desk's Apps screen — Frappe only lists apps that declare one.
+# The route is the app's public Workspace, shipped as
+# `flowire/flowire/workspace/flowire/flowire.json`.
+add_to_apps_screen = [
+	{
+		"name": app_name,
+		"logo": "/assets/flowire/images/flowire-logo.svg",
+		"title": app_title,
+		"route": "/app/flowire",
+		"has_permission": "flowire.check_app_permission",
+		"sequence_id": 2,
+	}
+]
+
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
 #
 # The three rules below matter more than anything else in this file:
