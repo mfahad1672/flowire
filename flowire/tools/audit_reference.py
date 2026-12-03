@@ -18,10 +18,13 @@ On the site's own bench (recommended; no credentials involved)::
     bench --site <site> execute flowire.tools.audit_reference.run
 
 That requires ``flowire`` to be installed. To audit a site that does not have the
-app yet (the normal case — you audit *before* installing)::
+app yet (the normal case — you audit *before* installing), import it directly —
+the bench installs every app in ``apps/`` as an editable package, so the module is
+importable even when the site has not installed the app::
 
     bench --site <site> console
-    >>> exec(open("/path/to/flowire/tools/audit_reference.py").read())
+    >>> from flowire.tools.audit_reference import run
+    >>> run()
 
 Either way the dump is written to ``/tmp/flowire-audit.json`` (override with
 ``--out`` / the ``flowire_audit_out`` config key) and the path is returned.
