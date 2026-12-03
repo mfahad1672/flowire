@@ -217,6 +217,63 @@ last shared-host cookie scope.
 Diagnostics: temp user `tmpdiag8086@example.com` and its sessions **deleted** (verified `users 0,
 sessions 0`). Scripts: `/tmp/hold8086.sh` on the VM.
 
+## Incident 2026-12-03 — CRM login broke after the session fix (`:8084`)
+
+**Symptom.** `http://4.193.107.21:8084/login` — the FloWireCRM SPA answers every sign-in with
+`401` and the form shows **"Incomplete login details"**. DevTools: `POST /api/frappe/api/method/login
+401`. The dashboard at `:8086` had just been fixed, so this looked like the same class of problem.
+
+**Cause — self-inflicted by the `:8085` redirect.** The CRM's Next.js route handler
+(`src/app/api/frappe/[...path]/route.ts`) proxies to `ERPNEXT_API_URL`, which `.env.local` sets to
+`http://4.193.107.21:8085` (`.env.development.local` says `:8086`, but `next start` reads
+`.env.local`). It forwards the **browser's** headers, `User-Agent` included. So nginx matched
+"IP host + Mozilla UA" and answered `301 → verp.netlogg.com:8085`; `fetch` follows a 301 on a POST
+by turning it into a **GET with no body**, Frappe therefore never sees `usr`/`pwd`, and
+`LoginManager.authenticate` fails with "Incomplete login details" (`apps/frappe/frappe/auth.py:267`).
+
+Evidence (all measured):
+
+```text
+curl through :8084, UA Mozilla/5.0 → 401 {"message":"Incomplete login details"}
+curl through :8084, UA curl/8     → 401 {"message":"Invalid login credentials"}   # correct
+same two calls straight to :8086  → 401 "Invalid login credentials" in both cases  # proxy is fine
+nginx access log                  → 37 rows "POST /api/method/login HTTP/1.1" 301 162
+                                     "Mozilla/5.0 … Edg/158", incl. the user's real attempts
+```
+
+**Fix.** Redirect only genuine document navigations, and give the CRM its own hostname.
+
+- `frappe-bench-v16-public.conf` (8085): the redirect now also requires `GET`/`HEAD`, an
+  `Accept` containing `text/html`, and a path that is not `/api/`, `/assets/` or `/socket.io`.
+  Browsers navigating to the bare IP still move to `verp.netlogg.com:8085`; API traffic (including a
+  proxy that forwards a browser UA) is proxied untouched.
+- `crm-public-ip.conf` (8084): `server_name 4.193.107.21 verp.netlogg.com;` plus the same
+  navigation-only redirect to `http://verp.netlogg.com:8084`. This also removes the *next* collision
+  waiting to happen: the CRM relays a Frappe `sid` cookie, and on the bare IP that is the same cookie
+  flowirerp uses on `:8086`.
+- Backups: `/etc/nginx/conf.d/*.bak-20261203-1100`. `nginx -t` ok, `systemctl reload nginx`.
+
+**Verification.**
+
+```text
+CRM login (browser UA, Accept */*)     200 {"message":"Logged In","full_name":"TmpCrm8084"}
+                                        sid cookie non-Guest, get_logged_user → the user, get_count 200
+worst case (browser UA, Accept text/html, POST)  reaches Frappe, no redirect
+IP:8084 + Accept text/html (GET)       301 → http://verp.netlogg.com:8084/login?next=%2F
+IP:8085 + Accept text/html (GET)       301 → http://verp.netlogg.com:8085/desk
+IP:8085 API GET (browser UA)           200, no redirect
+verp.netlogg.com:8084/login            200, styled SPA login (16 resources, 0 failed, inputs usr/pwd)
+```
+
+Temporary user `tmpcrm8084@example.com` (verp) created for the login test and **deleted**
+(verified `users 0, sessions 0`).
+
+**Open (pre-existing, not caused by this change).** The desk's socket.io client dials
+`4.193.107.21:9002` directly and times out from outside (`ERR_CONNECTION_TIMED_OUT`) — socket.io
+listens on `*:9002` on the VM but the provider's security group does not expose it. Real-time
+updates are therefore dead on the public URL; either open 9002 or point the client at the `/socket.io`
+proxy on the site port.
+
 ## Rollback
 
 ```bash
