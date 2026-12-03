@@ -1,0 +1,48 @@
+# The contract chain: Won opportunity → Sales Order → Project → PG guarantee.
+# hooks.py: Sales Order.validate runs sales_order_guards + project attribution,
+# on_submit creates/links the project and the draft guarantee.
+flow: sales-order-to-guarantee
+trigger:
+  actor: sales-user
+  via: edge
+  route: "desk: Sales Order submit"
+steps:
+  - from: edge
+    to: flowire
+    call: "POST /api/method/frappe.client.submit (Sales Order)"
+    budget_ms: 80
+    on_failure: "HTTP 417, the order stays draft"
+  - from: flowire
+    to: db
+    call: "flowire.crm.sales_order_guards.validate_sales_order_guards — the opportunity must be Won, and the order must fit the PO value"
+    budget_ms: 40
+    on_failure: "ValidationError with the guard's message"
+  - from: flowire
+    to: db
+    call: "flowire.flowire.project_costing.ensure_project_for_sales_order — create or adopt the project and link it back"
+    budget_ms: 60
+    idempotent: true
+    on_failure: "the submit is rolled back"
+  - from: flowire
+    to: db
+    call: "flowire.crm.guarantees.upsert_pg_from_sales_order — draft Guarantee at the opportunity's percentage of the contract value"
+    budget_ms: 60
+    idempotent: true
+    on_failure: "the submit is rolled back; retrying the submit is safe"
+  - from: flowire
+    to: cache
+    call: "queue the project cost refresh (frappe.enqueue)"
+    budget_ms: 10
+    async: true
+    idempotent: true
+    dlq: "RQ failed registry; the next project save recomputes the figures"
+assert: "An order cannot be submitted for a deal that is not Won or above its PO value, and a submitted order always leaves one project and one draft guarantee behind"
+threats:
+  - at: edge
+    stride: Tampering
+    threat: "submitting a contract against an unqualified deal"
+    mitigation: "guard runs in validate() on every submit; the client cannot skip it"
+  - at: edge
+    stride: Denial of service
+    threat: "a retried submit creates a second project or guarantee"
+    mitigation: "both creators are idempotent and check for an existing link first"

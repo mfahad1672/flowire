@@ -1,0 +1,93 @@
+# Flowire — a Frappe app that extends ERPNext. The app owns no server of its own:
+# it ships doctypes, hooks and fixtures into a bench that already runs ERPNext.
+system: flowire
+actors:
+  - id: sales-user
+    name: Sales user (desk)
+elements:
+  - id: edge
+    name: nginx (bench proxy)
+    kind: reverse-proxy
+    tech: [nginx]
+    decision: reuse
+    auth: false
+  - id: flowire
+    name: Flowire app
+    kind: service
+    tech: [python, frappe]
+    decision: build
+    source: .
+    provides:
+      - flowire/hooks.py
+      - flowire/flowire/workspace/flowire/flowire.json
+    components:
+      - id: crm
+        name: CRM rules
+        source: flowire/crm
+        uses: [db]
+      - id: costing
+        name: Project costing
+        source: flowire/flowire/project_costing.py
+        uses: [db]
+      - id: doctypes
+        name: Flowire doctypes
+        source: flowire/flowire
+        uses: [db]
+      - id: setup
+        name: Install / migrate setup
+        source: flowire/setup
+        uses: [db]
+  - id: erpnext
+    name: ERPNext + Frappe framework (host app)
+    kind: external
+    tech: [python, frappe]
+    decision: integrate
+  - id: db
+    name: MariaDB (site database)
+    kind: database
+    tech: [mariadb]
+    decision: reuse
+    backup: "bench backup --with-files, cron every 6 hours"
+  - id: cache
+    name: Redis (cache, queue, socketio)
+    kind: cache
+    tech: [redis]
+    decision: reuse
+relations:
+  - from: edge
+    to: flowire
+    protocol: http
+    contract: architecture/contracts/desk-api.md
+  - from: flowire
+    to: erpnext
+    protocol: in-process
+    contract: "hooks (doc_events, add_to_apps_screen) and doctype overrides"
+  - from: flowire
+    to: db
+    protocol: sql
+    contract: "own doctypes + custom fields on Lead/Opportunity/Sales Order/Project"
+  - from: flowire
+    to: cache
+    protocol: redis
+    contract: "frappe.cache, RQ background jobs"
+nfr:
+  p95_ms: 800
+  availability: 99.5
+  rpo: 21600
+  rto: 3600
+environments:
+  dev:
+    topology: compose
+    platform: docker (frappe/bench image) on the developer machine
+    provision: manual
+  prod:
+    topology: vm
+    platform: Ubuntu VM (Vm-gen-01) — bench under systemd, nginx in front
+    provision: manual
+    approval: required
+security:
+  # The ERP endpoint is served over plain HTTP on 4.193.107.21:8085 (the browser
+  # reports "Not secure"); the Next.js frontend is HTTPS. Recorded as it is.
+  tls: false
+  secrets: "site_config.json (db password, encryption key) on the bench host"
+  auth: "Frappe session login; role-gated workspace via flowire.check_app_permission"
