@@ -63,6 +63,12 @@ sudo systemctl restart frappe-bench-v16
    `/var/log` is 9.1 G and is the obvious cleanup target.
 6. `sites/apps.json` on this bench is stale (it listed hrms 16.60.0). Trust
    `bench version` + `git rev-parse HEAD`, never `apps.json`.
+7. **`bench start` runs `bench watch`** (esbuild `--watch`), and every service restart triggers a
+   fresh asset build → the bundle files get **new content hashes** (`login.bundle.F2OLAPTO.css` →
+   `O65CJYKT` → …). The web process caches the asset map at boot, so pages keep asking for the
+   previous hash → `404` on every CSS/JS → the site renders unstyled. Fixed by removing `watch`
+   from the Procfile (see the incident below). After any code change, run
+   `bench build --app <app>` manually.
 
 ## Verification performed
 
@@ -93,6 +99,34 @@ moving an existing record.
 - No `bench update` (it would move the pins back to branch heads).
 - No `uninstall-app` (it drops `Company Bidder` / `EM Banks` tables).
 
+## Incident 2026-12-03 — site loaded unstyled (`4.193.107.21:8085`)
+
+**Symptom.** ERPNext's Sign In page returned HTML but no CSS/JS: oversized icons, black blobs,
+blank right-hand side. The Next.js frontend loaded normally.
+
+**Cause.** `Procfile` ran `bench watch` alongside `bench serve`. Every service restart made
+`bench watch` rebuild the bundles with new hashes (05:33:30 restart vs 05:33:45 bundle mtime),
+while the web process had already loaded the previous `assets.json`. The page then requested
+`/assets/frappe/dist/css/login.bundle.ZXWQ5VFY.css` etc., which no longer existed → nginx
+`try_files $uri =404` → unstyled page. `bench --site <site> clear-cache` could not help because the
+asset map is per-process.
+
+**Fix.**
+
+```bash
+cd ~/frappe-bench-v16
+cp Procfile Procfile.bak-20261203
+sed -i 's/^watch: bench watch/# watch: bench watch  # disabled: rebuilds change asset hashes/' Procfile
+sudo systemctl restart frappe-bench-v16
+```
+
+**Verification.** Login page referenced `login.bundle.O65CJYKT.css`; all 80 asset URLs on the page
+returned `200` (0 broken); `desk.bundle.WK6LQ2TI.css` `200`; login page rendered styled in a real
+browser; `flowirerp.netlogg.ai` ping `200` on the same assets.
+
+**Consequence.** Assets no longer rebuild on their own — after touching JS, run
+`bench build --app frappe|erpnext|crm|hrms` and then restart the service.
+
 ## Rollback
 
 ```bash
@@ -112,3 +146,7 @@ $B --site $SITE clear-cache
 sudo systemctl restart frappe-bench-v16
 $B --site $SITE set-config maintenance_mode 0
 ```
+
+Rolling the Procfile back is a separate step if the live-reload dev loop is wanted again:
+`cp Procfile.bak-20261203 Procfile && sudo systemctl restart frappe-bench-v16` — but that brings
+the asset-hash churn (and the unstyled-page failure) back.
