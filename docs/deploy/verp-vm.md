@@ -127,6 +127,47 @@ browser; `flowirerp.netlogg.ai` ping `200` on the same assets.
 **Consequence.** Assets no longer rebuild on their own — after touching JS, run
 `bench build --app frappe|erpnext|crm|hrms` and then restart the service.
 
+## Incident 2026-12-03 — the app was installed but had no tile on the desk
+
+**Symptom.** After login the desk showed only **ERPNext** and **Framework**. The Flowire app was
+installed (`bench --site <site> list-apps` lists it) and its doctypes worked, but there was no tile.
+
+**Cause.** Frappe builds the Apps screen from the `add_to_apps_screen` hook only
+(`frappe/apps.py:get_apps()` skips apps that do not declare it) and the tile's route must resolve to
+a Workspace. `flowire` had neither the hook nor a workspace, so it was invisible even though installed.
+
+**Fix (in the app, shipped by git — never hand-made in Desk, per hooks.py's rule).**
+
+- `flowire/hooks.py` — `add_to_apps_screen` → `/app/flowire`, logo
+  `/assets/flowire/images/flowire-logo.svg`, permission gate `flowire.check_app_permission`,
+  `sequence_id: 2`.
+- `flowire/__init__.py` — `check_app_permission()`: System Manager + Sales roles. (If it raises,
+  `get_apps()` silently drops the app — it is wrapped in a bare `except`.)
+- `flowire/flowire/workspace/flowire/flowire.json` — public workspace, 4 card breaks / 17 links
+  (CRM, CRM Setup, Project Costing, Documents). **`name` is mandatory** in this file: v16's
+  `import_file_by_path()` reads `doc["name"]` and migrate dies with `KeyError: 'name'` without it.
+- `flowire/public/images/flowire-logo.svg`.
+
+Commits `7adc439` (hook + workspace + logo) and `913012a` (the `name` fix). Deploy = `git fetch
+--depth 1 upstream feat/guarantee-document` → `checkout --detach FETCH_HEAD` →
+`bench --site <site> migrate` (this creates the workspace) → `systemctl restart frappe-bench-v16`.
+
+**Verification.**
+
+```text
+frappe.apps.get_apps   -> erpnext, flowire (route /app/flowire, logo /assets/flowire/images/flowire-logo.svg)
+tabWorkspace           Flowire | Flowire | module Flowire | public 1 | is_hidden 0 | sequence 3
+tabWorkspace Link      17 rows
+/workspace JSON        migrate completed; "Executing after_migrate hooks" reached
+assets                 /assets/flowire/images/flowire-logo.svg 200 image/svg+xml
+/app/flowire           301 (login redirect for an anonymous request)
+worker.error.log       0 errors after the restart
+```
+
+**Caveat.** `add_to_apps_screen` is code-level, so `flowirerp.netlogg.ai` shows the tile too, but its
+DB was not migrated — there the route has no workspace until someone runs
+`bench --site flowirerp.netlogg.ai migrate`.
+
 ## Rollback
 
 ```bash

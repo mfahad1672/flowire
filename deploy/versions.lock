@@ -7,4 +7,4 @@ frappe     16.56.0   version-16                 49789a1711d4dde2be9c6888efe35651
 erpnext    16.55.0   v16.55.0 (detached)        8e10a348daaa93853de8c36dc55ec789a440c219
 crm        1.92.0    main (detached)            638bf3db23e7142870819a213368e028866b79b1
 hrms       16.53.2   version-16 (detached)      ba5371c5057ae90c3eb6041f28866fe3d749a4f0
-flowire    0.1.0     feat/guarantee-document    9093b395dc5bd87fff04116aa0cde76f75898ce2
+flowire    0.1.0     feat/guarantee-document    913012af26b43377bafc8f792bb503fe011fc045
