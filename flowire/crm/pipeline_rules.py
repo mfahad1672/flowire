@@ -5,8 +5,14 @@ allows (``CRM Stage Status``) and which one it sets by default, so a person can 
 save a pair that cannot exist — "Won" on "Bid Preparation", or "Lead Identified" on a
 deal that already has a PO.
 
-``Retender`` is the only stage that allows more than one status, which is why the rule
-is "must be in the allowed list" rather than "must equal the default".
+``CRM Stage Status`` declares the statuses a stage allows and which one it sets, so a
+person can never save a pair that cannot exist — "Won" on "Bid Preparation", or "Lead
+Identified" on a deal that already has a PO.
+
+The workbook maps every stage to exactly one status, so in practice the rule is "the
+stage decides the status". The check stays "must be in the allowed list" (rather than
+"must equal the default") so a stage may legitimately offer a choice — which is how the
+exit stages and any future multi-status stage are expressed without a code change.
 
 Everything here is defensive: a site that has not run ``setup.pipeline.sync`` yet has no
 CRM Status doctype, and a missing table must never block a save.
@@ -65,12 +71,26 @@ def statuses_of_type(*types: str) -> list[str]:
 
 
 def stage_config(stage: str | None) -> dict:
-	"""`{category, allowed: [...], default, active}` for one stage."""
+	"""`{category, allowed: [...], default, active}` for one stage.
+
+	Cached per request: the form config asks for every active stage, and each row costs a
+	master lookup plus its child rows.
+	"""
 	if not stage or not frappe.db.exists(STAGE_DOCTYPE, stage):
 		return {}
 
+	cache = getattr(frappe.local, "_flowire_stage_config", None)
+	if cache is None:
+		cache = {}
+		frappe.local._flowire_stage_config = cache
+	if stage in cache:
+		return cache[stage]
+
 	row = frappe.db.get_value(
-		STAGE_DOCTYPE, stage, ["custom_category", "custom_active", "custom_sequence"], as_dict=True
+		STAGE_DOCTYPE,
+		stage,
+		fields_for_stage(),
+		as_dict=True,
 	) or {}
 	allowed = frappe.get_all(
 		CHILD_DOCTYPE,
@@ -80,13 +100,23 @@ def stage_config(stage: str | None) -> dict:
 		limit_page_length=0,
 	)
 	default = next((item.status for item in allowed if item.is_default), None)
-	return {
+	cache[stage] = {
 		"category": row.get("custom_category"),
 		"active": row.get("custom_active"),
 		"sequence": row.get("custom_sequence"),
+		"is_gate": bool(row.get("custom_is_gate")),
 		"allowed": [item.status for item in allowed],
 		"default": default or (allowed[0].status if allowed else None),
 	}
+	return cache[stage]
+
+
+def fields_for_stage() -> list[str]:
+	"""The stage columns this build knows about — ``custom_is_gate`` arrived later."""
+	fields = ["custom_category", "custom_active", "custom_sequence"]
+	if frappe.db.has_column(STAGE_DOCTYPE, "custom_is_gate"):
+		fields.append("custom_is_gate")
+	return fields
 
 
 def allowed_statuses(stage: str | None) -> list[str]:
@@ -160,15 +190,25 @@ def stage_for_scope(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist()
-def get_pipeline_config(scope: str | None = None) -> dict:
+def get_pipeline_config(
+	scope: str | None = None, doctype: str | None = None, name: str | None = None
+) -> dict:
 	"""Everything a form needs to draw the stage bar and derive the status.
 
 	One call instead of three queries: the stages for this record type in process order,
-	each with the statuses it allows, plus the status master itself (types and tones).
-	Child tables cannot be listed through the generic resource API, which is why this
-	exists rather than being assembled from the browser.
+	each with the statuses it allows and — for a saved record — the stages it may move to
+	next, plus the status master itself (types and tones). Child tables cannot be listed
+	through the generic resource API, which is why this exists rather than being assembled
+	from the browser.
+
+	``name`` is the record being edited. It is optional: without it the transitions are
+	computed without a resume target, which is all a new record needs.
 	"""
-	stages = stage_for_scope("Lead" if scope == "Lead" else "Opportunity")
+	# Local import: stage_transitions reads this module, so a module-level import cycles.
+	from flowire.crm import stage_transitions
+
+	doctype = doctype or ("Lead" if scope == "Lead" else "Opportunity")
+	stages = stage_for_scope(doctype)
 	statuses = []
 	if frappe.db.exists("DocType", STATUS_DOCTYPE):
 		statuses = frappe.get_all(
@@ -178,9 +218,17 @@ def get_pipeline_config(scope: str | None = None) -> dict:
 			limit_page_length=0,
 		)
 
+	roles = set(frappe.get_roles())
+	previous_stage = None
+	if name and doctype in stage_transitions.STAGE_FIELDS:
+		if frappe.db.has_column(doctype, stage_transitions.PREVIOUS_FIELD):
+			previous_stage = frappe.db.get_value(doctype, name, stage_transitions.PREVIOUS_FIELD)
+
 	rows = []
 	for stage in stages:
 		config = stage_config(stage["name"])
+		default_status = config.get("default")
+		kind = (status_types().get(default_status or "") or "").lower()
 		rows.append(
 			{
 				"name": stage["name"],
@@ -189,14 +237,44 @@ def get_pipeline_config(scope: str | None = None) -> dict:
 				"sequence": stage.get("custom_sequence"),
 				"probability": stage.get("custom_probability"),
 				"allowed_statuses": config.get("allowed") or [],
-				"default_status": config.get("default"),
+				"default_status": default_status,
+				"is_exit": kind
+				in ("temporarily inactive", "terminal", "awarded", "completed"),
+				"exit_kind": {
+					"temporarily inactive": "hold",
+					"terminal": "terminal",
+					"awarded": "awarded",
+					"completed": "completed",
+				}.get(kind),
+				"is_gate": bool(config.get("is_gate")),
+				"allowed_next": stage_transitions.allowed_targets(
+					doctype,
+					stage["name"],
+					roles,
+					previous_stage=previous_stage,
+					record=name,
+				)
+				or [],
 			}
+		)
+
+	reasons = []
+	if frappe.db.exists("DocType", "CRM Reason"):
+		reasons = frappe.get_all(
+			"CRM Reason",
+			filters={"active": 1},
+			fields=["name", "reason", "applies_to_status", "applies_to", "sequence"],
+			order_by="sequence asc, reason asc",
+			limit_page_length=0,
 		)
 
 	return {
 		"scope": scope,
+		"doctype": doctype,
 		"stages": rows,
 		"statuses": statuses,
+		"reasons": reasons,
+		"previous_stage": previous_stage,
 		"awarded_stage": awarded_stage(),
 		"configured": pipeline_is_configured(),
 	}

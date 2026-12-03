@@ -19,7 +19,7 @@ and never by hand.
 ## Where the numbers come from
 
 ```
-Opportunity ── sales_stage = PO Received
+Opportunity ── sales_stage = Contract / PO Awarded
    │  custom_pg_percentage  ← the sales person: 5%, 10%, never above 20%
    ▼
 Sales Order (custom_opportunity) ── Grand Total = the contract value

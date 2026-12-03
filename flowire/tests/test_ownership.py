@@ -19,10 +19,22 @@ MODULE = "Flowire"
 # The doctypes the frontend depends on; the probe asserts the same list.
 CRM_DOCTYPES = ("Lead", "Opportunity", "Prospect", "Company Bidder", "EM Banks")
 
-# Option lists that must not drift: the UI renders a status by name.
+# The status fields are Links to the `CRM Status` master since the stage rules landed, so the
+# names the UI renders as a badge live in that table rather than in a Select option list.
+STATUS_LINK_FIELDS = ("Lead.custom_lead_status", "Opportunity.custom_opportunity_status")
+EXPECTED_STATUSES = (
+	"Closed",
+	"Converted",
+	"Disqualified",
+	"In Progress",
+	"Lead Identified",
+	"Lost",
+	"On Hold",
+	"Won",
+)
+
+# Other option lists that must not drift: the UI renders a status by name.
 EXPECTED_STATUS_OPTIONS = {
-	"Lead.custom_lead_status": "New\nContacted\nNurturing\nQualified\nUnqualified\nConverted\nLost",
-	"Opportunity.custom_opportunity_status": "New\nOpen\nIn Review\nConverted\nWon\nLost",
 	"Opportunity.custom_stage_1": None,
 	"Opportunity.custom_status_pendingreleased": "Not Required\nPending\nSubmitted\nReleased",
 	"Opportunity.custom_pg_status": "Not Required\nPending\nSubmitted\nReleased",
@@ -98,6 +110,27 @@ class TestNothingIsUnowned(IntegrationTestCase):
 			if value is None:
 				value = frappe.db.get_value("DocField", {"parent": doctype, "fieldname": fieldname}, "options")
 			self.assertEqual(value, expected, f"{path} options drifted")
+
+	def test_status_fields_read_the_status_master(self):
+		for path in STATUS_LINK_FIELDS:
+			doctype, fieldname = path.split(".", 1)
+			row = frappe.db.get_value(
+				"Custom Field",
+				{"dt": doctype, "fieldname": fieldname},
+				["fieldtype", "options"],
+				as_dict=True,
+			)
+			self.assertIsNotNone(row, f"{path} no longer exists")
+			self.assertEqual(
+				(row.fieldtype, row.options),
+				("Link", "CRM Status"),
+				f"{path} no longer points at the CRM Status master",
+			)
+
+	def test_the_status_master_holds_the_workbook_statuses(self):
+		"""The stage rules name these eight; a stage that sets an unknown status would idle."""
+		seeded = set(frappe.get_all("CRM Status", pluck="name", limit_page_length=0))
+		self.assertEqual(seeded, set(EXPECTED_STATUSES))
 
 
 class TestFixturesAndSchema(IntegrationTestCase):

@@ -1,0 +1,69 @@
+{
+ "actions": [],
+ "creation": "2026-12-02 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "from_stage",
+  "to_stage",
+  "changed_by",
+  "changed_on",
+  "reason",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "from_stage",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "From Stage",
+   "options": "Sales Stage"
+  },
+  {
+   "fieldname": "to_stage",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "To Stage",
+   "options": "Sales Stage",
+   "reqd": 1
+  },
+  {
+   "fieldname": "changed_by",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Changed By",
+   "options": "User"
+  },
+  {
+   "fieldname": "changed_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Changed On"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Reason",
+   "options": "CRM Reason"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-02 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Flowire",
+ "name": "CRM Stage History",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1
+}

@@ -110,14 +110,19 @@ CANCEL_PG_GUARANTEE = "flowire.crm.guarantees.cancel_pg_from_sales_order"
 # survivable, but it does double work and pollutes the error log.
 doc_events = {
 	"Lead": {
-		"validate": "flowire.crm.pipeline_rules.validate_pipeline",
+		"validate": [
+			"flowire.crm.pipeline_rules.validate_pipeline",
+			"flowire.crm.stage_transitions.validate_stage_transition",
+		],
 		"on_update": "flowire.crm.sharing.share_with_owner",
 	},
 	"Opportunity": {
-		# Stage decides status first, then the Won gate and the project lock.
+		# Stage decides status first, then the Won gate and the project lock, then the
+		# transition matrix — the move itself is the last thing checked.
 		"validate": [
 			"flowire.crm.pipeline_rules.validate_pipeline",
 			"flowire.crm.opportunity_flow.validate_opportunity_stage",
+			"flowire.crm.stage_transitions.validate_stage_transition",
 		],
 		"on_update": "flowire.crm.sharing.share_with_owner",
 	},
@@ -130,7 +135,11 @@ doc_events = {
 	# Everything that can change a project's stored cost figures. ERPNext refreshes its own
 	# aggregates on these same events; this keeps the Flowire fields in step.
 	"Sales Order": {
-		"validate": PROJECT_ATTRIBUTION,
+		"validate": [
+			# The CRM guards first: a contract needs a Won deal and must fit its PO.
+			"flowire.crm.sales_order_guards.validate_sales_order_guards",
+			PROJECT_ATTRIBUTION,
+		],
 		# Project first: the guarantee then records the project the order just created.
 		"on_submit": [PROJECT_FROM_SALES_ORDER, PG_GUARANTEE_FROM_SALES_ORDER],
 		"on_cancel": [REFRESH_PROJECT_COSTS, CANCEL_PG_GUARANTEE],
