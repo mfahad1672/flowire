@@ -191,3 +191,52 @@ $B --site $SITE set-config maintenance_mode 0
 Rolling the Procfile back is a separate step if the live-reload dev loop is wanted again:
 `cp Procfile.bak-20261203 Procfile && sudo systemctl restart frappe-bench-v16` — but that brings
 the asset-hash churn (and the unstyled-page failure) back.
+
+## Incident 2026-12-03 — session dies seconds after login on `4.193.107.21:8085`
+
+**Symptom.** `POST /api/method/login` returns `200`, the desk starts loading, and 3–5 seconds later
+requests come back `401`/`403` and the browser is pushed to `/login?redirect-to=…`. The user sees it
+as "session timeout within a few seconds".
+
+**Cause — cookies are keyed by host, not by port.** Both Frappe sites on this VM are reached through
+the *same host* `4.193.107.21` on different ports: `verp` on `8085`
+(`frappe-bench-v16-public.conf`) and `flowirerp` on `8086` (`frappe-flowirerp-public.conf`). The
+browser therefore keeps **one** `sid` cookie for `4.193.107.21`, shared by both benches. Frappe stamps
+`Set-Cookie: sid=Guest` on **every** guest response (`/`, `/login`, `/api/method/ping`,
+`frappe.auth.get_logged_user` — verified with `curl`), so any unauthenticated request to `:8086`
+overwrote the live session and logged the user out of `:8085`. Reproduced: log in on `8085`, send one
+guest request to `8086` with the same cookie jar → the jar's `sid` becomes `Guest` → `8085` answers
+"not permitted to access this resource".
+
+**Ruled out (all measured, not assumed).**
+
+| Check | Result |
+|---|---|
+| Clock / NTP | synced, `Etc/UTC`, no skew |
+| `System Settings.session_expiry` | `170:00` (170 h) |
+| `deny_multiple_sessions` | off |
+| `tabSessions` | 10 rows, all `Active`, expiry `170:00:00`, no deletions |
+| Redis session hash `_<db>|session` | present (3 entries) |
+| `Set-Cookie: sid` | no `Domain`, no `Secure`, `Path=/`, `SameSite=Lax`, `Max-Age=612000` |
+| Fresh login held 60 s (temp user, 12 polls + parallel load) | 12/12 `200`, same sid — login itself is healthy |
+
+**Fix (applied).** Give each site its own hostname.
+
+- Public DNS: `verp.netlogg.com` → `4.193.107.21`; `verp.netlogg.ai` and `flowirerp.netlogg.ai`
+  do **not** resolve at all (which is why everything is used by IP).
+- Added `server_name 4.193.107.21 verp.netlogg.com;` to the 8085 block
+  (`/etc/nginx/conf.d/frappe-bench-v16-public.conf`, backup `*.bak-YYYYMMDD-HHMM`), `nginx -t`, reload.
+- Use **`http://verp.netlogg.com:8085`** for this site; `http://4.193.107.21:8086` stays flowirerp.
+
+**Verification.** Login at `verp.netlogg.com:8085` → guest request to `4.193.107.21:8086` set
+`sid=Guest` for the *IP host only* → the verp cookie (`verp.netlogg.com`) was untouched and
+`get_logged_user` still returned the user. Cookie jars are now per host.
+
+**Still open.**
+
+- `site_config.host_name` is `https://verp.netlogg.ai` — a domain that does not resolve. Point it at
+  the canonical URL once DNS/TLS is decided (`bench --site <site> set-config host_name …`).
+- The `8084`/`8087` CRM frontends sit on the same IP host too: same class of cookie collision if they
+  ever write a cookie with the same name.
+- The site still runs on `bench serve` (werkzeug dev server). The reloader restarted 18× in a day and
+  dropped in-flight requests (`502`). Moving to production gunicorn + supervisor is the durable fix.
