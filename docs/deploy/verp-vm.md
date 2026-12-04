@@ -168,6 +168,51 @@ worker.error.log       0 errors after the restart
 DB was not migrated — there the route has no workspace until someone runs
 `bench --site flowirerp.netlogg.ai migrate`.
 
+## Deploy record — 2026-12-04 15:23: flowire `55e448d` (Final Quotation leaves the gate)
+
+**What shipped.** One code commit after `af16d9a`: *feat(crm): drop Final Quotation from the
+Contract / PO Awarded gate*. `GATE_REQUIREMENTS` no longer lists `custom_final_quotation`, new sites
+do not create the field, and a **patch** demotes it on sites that already have it — this time a
+`bench migrate` was part of the deploy, unlike the previous one.
+
+```text
+backup verp                          → 20261204_152310 (db + files)
+apps/flowire checkout                → 55e448d (working tree clean)
+bench --site verp.netlogg.ai migrate → patch flowire.patches.v1_0.demote_final_quotation_field
+                                        logged 2026-12-04 15:23:26
+Tab Custom Field (Opportunity)       → custom_final_quotation  reqd=0 hidden=1
+                                        insert_after=custom_po_attachment
+systemctl restart frappe-bench-v16   → active; bench version: flowire 0.1.0 HEAD (55e448d)
+```
+
+**Gate behaviour, called directly on the deployed code** (real interpreter with `frappe.init`):
+
+```text
+final_quotation_in_GATE_REQUIREMENTS → false
+gate_stage                           → Contract / PO Awarded
+gate_result                          → PASS - accepted a save with no Final Quotation
+```
+
+**What the client actually sees** (Desk in the browser, `frappe.model.with_doctype('Opportunity')`):
+
+```text
+custom_final_quotation  { hidden: 1, reqd: 0, insert_after: 'custom_po_attachment' }
+custom_won_approved_by  { hidden: 0, reqd: 0 }
+```
+
+**Live pages after the restart.** `verp.netlogg.com:8085/desk` — ERPNext desktop, 43 resources,
+0 failed. `verp.netlogg.com:8084` — FloWireCRM shell, 60 resources, 0 failed.
+`get_pipeline_config?scope=Opportunity` through the CRM proxy: 11 stages, gate
+`Contract / PO Awarded`, `Bid Submitted` → `Customer Evaluation / Follow-up`, `Bid Preparation`
+(manager Retender), `On Hold`, `Disqualified`, `Lost`.
+
+**`flowirerp` needed nothing.** Its database has no `custom_final_quotation` Custom Field
+(`reqd = NULL`), so the patch is a no-op there; it runs the same code from the shared checkout.
+
+**Rollback.** `git -C apps/flowire checkout af16d9a && sudo systemctl restart frappe-bench-v16`
+reverts the rule; to bring the field back in the form, untick *hidden* on
+`Custom Field Opportunity-custom_final_quotation` (values were never deleted).
+
 ## Deploy record — 2026-12-04: flowire `af16d9a` (one-stage step back)
 
 **What shipped.** `feat/guarantee-document` up to `af16d9a` — *feat(crm): allow one-stage step back,
