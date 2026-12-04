@@ -35,3 +35,7 @@ flowire.patches.v1_0.backfill_project_costing_fields
 # Turn the opportunity's flat EM/PG fields into guarantee documents, then let the mirrors be
 # recomputed from them. After doctypes are migrated, so the Guarantee table exists.
 flowire.patches.v1_0.migrate_opportunity_guarantees
+
+# Quoting was dropped from the CRM: the gate no longer asks for custom_final_quotation,
+# so an existing reqd=1 Custom Field would otherwise still block the Contract save.
+flowire.patches.v1_0.demote_final_quotation_field

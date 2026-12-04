@@ -162,8 +162,7 @@ GATE_FIELDS = {
 		{"fieldname": "custom_po_date", "label": "PO Date", "fieldtype": "Date", "insert_after": "custom_po_no"},
 		{"fieldname": "custom_po_value", "label": "PO Value", "fieldtype": "Currency", "insert_after": "custom_po_date"},
 		{"fieldname": "custom_po_attachment", "label": "PO Attachment", "fieldtype": "Attach", "insert_after": "custom_po_value"},
-		{"fieldname": "custom_final_quotation", "label": "Final Quotation", "fieldtype": "Link", "options": "Quotation", "insert_after": "custom_po_attachment"},
-		{"fieldname": "custom_won_approved_by", "label": "Won Approved By", "fieldtype": "Link", "options": "User", "insert_after": "custom_final_quotation"},
+		{"fieldname": "custom_won_approved_by", "label": "Won Approved By", "fieldtype": "Link", "options": "User", "insert_after": "custom_po_attachment"},
 	),
 }
 

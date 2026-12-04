@@ -55,7 +55,6 @@ GATE_REQUIREMENTS = {
 		("custom_po_date", "PO Date"),
 		("custom_po_value", "PO Value"),
 		("custom_po_attachment", "PO Attachment"),
-		("custom_final_quotation", "Final Quotation"),
 		("custom_won_approved_by", "Won Approved By"),
 	),
 }
