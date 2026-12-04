@@ -168,6 +168,68 @@ worker.error.log       0 errors after the restart
 DB was not migrated — there the route has no workspace until someone runs
 `bench --site flowirerp.netlogg.ai migrate`.
 
+## Deploy record — 2026-12-04: flowire `af16d9a` (one-stage step back)
+
+**What shipped.** `feat/guarantee-document` up to `af16d9a` — *feat(crm): allow one-stage step back,
+drop lead skip-ahead*. One code commit (the four before it are docs):
+
+- `flowire/crm/stage_transitions.py` — moves go one stage each way; a step back into Bid Preparation
+  stays the manager-only Retender; lead skip-ahead removed; two RFP gate fields dropped.
+- `flowire/setup/pipeline.py` — module docstring only.
+- `flowire/tests/test_stage_transitions.py` — the new expectations.
+
+Python only: **no `bench build`, no `bench migrate`** (no doctype, field or fixture changed), so the
+only interruption was the service restart.
+
+**Before.** `bench --site verp.netlogg.ai backup --with-files` →
+`20261204_102807-verp_netlogg_ai-*` (database 1.4 MiB, files 3.0 MiB). Disk: 4.6 G free (93 % used).
+
+**The VM checkout was dirty** — `stage_transitions.py`, `setup/pipeline.py` and
+`test_stage_transitions.py` modified, a whole-file diff (1327+/1294−). That is a **CRLF conversion**, not
+lost work: `git diff -w FETCH_HEAD` returned 0 lines and `file` reported "CRLF line terminators". The
+edits were discarded and the checkout done from the fetched commit.
+
+```text
+git fetch --depth 1 upstream feat/guarantee-document   → FETCH_HEAD af16d9a
+git checkout --detach FETCH_HEAD                       → HEAD af16d9a (clean)
+bench version                                          → flowire 0.1.0 HEAD (af16d9a)
+sudo systemctl restart frappe-bench-v16                → active
+```
+
+**Verified — policy, straight from the deployed code** (`bench console` on `verp.netlogg.ai`):
+
+```text
+Lead / New Lead / seller        → Contact, Disqualified, On Hold        (no Pre-RFP skip-ahead)
+Lead / RFP Expected / seller    → RFP Issued, Budgetary Proposal, …     (forward + one back)
+Lead / RFP Issued / seller      → RFP Expected, …
+Opp  / Bid Submitted / seller   → Customer Evaluation / Follow-up, On Hold   (no Retender)
+Opp  / Bid Submitted / manager  → Bid Preparation (Retender), Customer Evaluation, Lost, …
+```
+
+**Verified — end to end through the CRM** (`:8084` proxy → verp), with a temporary Sales User:
+
+```text
+POST :8084/api/frappe/api/method/login                        → 200
+GET  …/flowire.crm.pipeline_rules.get_pipeline_config?scope=Lead
+     New Lead      → ['Contact', 'On Hold', 'Disqualified']
+     RFP Expected  → ['RFP Issued', 'Budgetary Proposal', 'On Hold', 'Disqualified']
+GET  …?scope=Opportunity
+     Bid Submitted → ['Customer Evaluation / Follow-up', 'On Hold']
+```
+
+**Verified — pages after the restart:** `:8085/login` 200, `:8086/login` 200, CRM at
+`verp.netlogg.com:8084` loads the full app shell (63 resources, 0 failed), no new tracebacks in
+`journalctl -u frappe-bench-v16`.
+
+Temp user `tmpe2e@example.com` created for the login test and **deleted** (verified `users 0,
+sessions 0`).
+
+**Side effect to know.** `verp` and `flowirerp` share one app checkout, so flowirerp now runs
+`af16d9a` too; its database was not migrated and nothing schema-level changed.
+
+**Rollback.** `git -C apps/flowire checkout d67066b && sudo systemctl restart frappe-bench-v16`
+(code only — there is no schema to undo), or restore the `20261204_102807` backup if data is involved.
+
 ## Incident 2026-12-03 — follow-up: `:8086` (flowirerp) dropped sessions too
 
 **Reported after the fix above:** "`http://4.193.107.21:8086` is also timing out over and over".
