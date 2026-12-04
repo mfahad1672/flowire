@@ -2,10 +2,10 @@
 
 The only moves a record may make:
 
-    * **Forward**, one stage at a time. Lead stages are the exception: a lead may skip
-      ahead while it still has three or more stages to go (New Lead → any later lead
-      stage up to RFP Expected), because early leads are often re-classified; the last
-      two lead stages (Budgetary Proposal, RFP Expected) only move one step.
+    * **Forward**, one stage at a time — never two.
+    * **Back**, one stage at a time, so a stage picked by mistake can be undone; the move
+      is recorded in the same stage history as a forward one. A step back into Bid
+      Preparation is the workbook's Retender and stays a Sales Manager move.
     * **Exit** to ``On Hold`` (anyone who sells), ``Disqualified`` / ``Lost`` (Sales
       Manager). Entering an exit remembers the stage it came from so the record can be
       reopened there.
@@ -49,8 +49,6 @@ GATE_REQUIREMENTS = {
 		("custom_rfp_ref_no", "RFP Reference No."),
 		("custom_rfp_issue_date", "RFP Issue Date"),
 		("custom_submission_deadline", "Submission Deadline"),
-		("custom_rfp_attachment", "RFP Document"),
-		("custom_requirement_summary", "Requirement Summary"),
 	),
 	"Opportunity": (
 		("custom_po_no", "PO / Contract No."),
@@ -183,9 +181,18 @@ def _submitted_order(opportunity: str) -> bool:
 # ─── The matrix ───────────────────────────────────────────────────────────────
 
 
-def _skippable(doctype: str, flow: list[dict], position: int) -> bool:
-	"""Only Lead stages skip ahead, and only while three or more stages remain."""
-	return doctype == "Lead" and position <= len(flow) - 4
+def _step_back(doctype: str, flow: list[dict], position: int, roles: set[str]) -> str | None:
+	"""The one stage behind ``position``, or None on the first stage.
+
+	Going back into the first stage is the workbook's Retender, which a Sales Manager owns,
+	so a seller does not reach it by stepping backwards.
+	"""
+	if position < 1:
+		return None
+	target = flow[position - 1]["name"]
+	if doctype == "Opportunity" and target == flow[0]["name"] and not _is_manager(roles):
+		return None
+	return target
 
 
 def _exit_targets(doctype: str, exits: dict[str, dict], roles: set[str]) -> list[str]:
@@ -246,10 +253,16 @@ def allowed_targets(
 
 	position = next((index for index, row in enumerate(flow) if row["name"] == stage), -1)
 	later = flow[position + 1 :] if position >= 0 else []
-	candidates = later if later and _skippable(doctype, flow, position) else later[:1]
-	targets = [row["name"] for row in candidates]
+	# One stage each way: the stage after this one, plus the one before it, so a stage
+	# picked by mistake can be undone in the same form.
+	targets = [row["name"] for row in later[:1]]
 	# The two gates (Contract / PO Awarded, PG / EM Released) are Sales Manager moves.
 	targets = [name for name in targets if _is_manager(roles) or not _gate(flow, name)]
+
+	if _is_seller(roles) and info["kind"] not in ("awarded", "completed"):
+		back = _step_back(doctype, flow, position, roles)
+		if back:
+			targets.append(back)
 
 	if info["kind"] == "awarded" and _is_admin(roles):
 		if previous_stage and not _submitted_order(record or ""):
@@ -276,8 +289,8 @@ def describe_block(
 	allowed = ", ".join(targets) if targets else "nothing"
 	return (
 		f"'{desired}' is not reachable from '{stage}'. "
-		f"Moves allowed now: {allowed}. Stage changes are forward-only; exits, "
-		"Retender and reopens follow the CRM Stage Rules."
+		f"Moves allowed now: {allowed}. Stage changes move one stage at a time; a step "
+		"back is allowed, and exits, Retender and reopens follow the CRM Stage Rules."
 	)
 
 

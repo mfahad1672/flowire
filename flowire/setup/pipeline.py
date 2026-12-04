@@ -11,8 +11,8 @@ re-run them on every site:
     The link        ``Opportunity.custom_opportunity_status`` and ``Lead.custom_lead_status``
                     become Link fields to CRM Status instead of hand-typed Select lists,
                     so one vocabulary covers both doctypes.
-    The moves       ``crm.stage_transitions`` validates forward-only movement, the exits,
-                    Retender and the reopens, per role.
+    The moves       ``crm.stage_transitions`` validates one stage at a time in either
+                    direction, the exits, Retender and the reopens, per role.
 
 Why a Link and not a Select: a Select cannot say what a status *means*. That meaning —
 Open, Transition, Temporarily Inactive, Terminal, Awarded, Completed — is what stops a

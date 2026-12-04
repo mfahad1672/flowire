@@ -17,7 +17,7 @@ steps:
     on_failure: "ValidationError, the save is rejected"
   - from: flowire
     to: db
-    call: "flowire.crm.stage_transitions.validate_stage_transition — forward-only moves, CRM Reason required on an exit stage"
+    call: "flowire.crm.stage_transitions.validate_stage_transition — one stage each way, CRM Reason required on an exit stage"
     budget_ms: 40
     on_failure: "ValidationError, the save is rejected"
   - from: flowire
@@ -26,7 +26,7 @@ steps:
     budget_ms: 20
     idempotent: true
     on_failure: "rolled back with the same transaction"
-assert: "A stage only moves forward, an exit stage requires a CRM Reason, and every move leaves exactly one history row"
+assert: "A stage only moves one step each way, an exit stage requires a CRM Reason, and every move leaves exactly one history row"
 threats:
   - at: edge
     stride: Tampering

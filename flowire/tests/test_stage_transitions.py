@@ -25,17 +25,24 @@ class TestStageTransitions(IntegrationTestCase):
 
 	# ── Lead ──────────────────────────────────────────────────────────────────
 
-	def test_lead_may_skip_ahead_while_early(self):
-		targets = self.targets("Lead", "New Lead", SELLER)
-		self.assertIn("Pre-RFP", targets)
-		self.assertIn("RFP Expected", targets)
-
-	def test_last_lead_stages_move_one_step_only(self):
+	def test_lead_moves_one_stage_at_a_time(self):
 		self.assertEqual(
-			set(self.targets("Lead", "Budgetary Proposal", SELLER)) - {"On Hold", "Disqualified"},
-			{"RFP Expected"},
+			set(self.targets("Lead", "New Lead", SELLER)),
+			{"Contact", "On Hold", "Disqualified"},
 		)
-		self.assertNotIn("RFP Issued", self.targets("Lead", "Budgetary Proposal", SELLER))
+		self.assertNotIn("Pre-RFP", self.targets("Lead", "New Lead", SELLER))
+
+	def test_lead_steps_back_one_stage_only(self):
+		targets = self.targets("Lead", "RFP Expected", SELLER)
+		self.assertIn("Budgetary Proposal", targets)
+		self.assertIn("RFP Issued", targets)
+		self.assertNotIn("PC-Stage", targets)
+
+	def test_the_gate_lead_stage_steps_back(self):
+		self.assertEqual(
+			set(self.targets("Lead", "RFP Issued", SELLER)),
+			{"RFP Expected", "On Hold", "Disqualified"},
+		)
 
 	def test_lead_exits_are_seller_level_but_lost_is_not_available(self):
 		targets = self.targets("Lead", "New Lead", SELLER)
@@ -48,7 +55,20 @@ class TestStageTransitions(IntegrationTestCase):
 	def test_opportunity_moves_one_stage_at_a_time(self):
 		targets = self.targets("Opportunity", "Bid Preparation", SELLER)
 		self.assertIn("Bid Submitted", targets)
-		self.assertNotIn("Negotiation", targets)
+		self.assertNotIn("Customer Evaluation / Follow-up", targets)
+
+	def test_a_seller_steps_back_one_stage(self):
+		targets = self.targets("Opportunity", "Technical Evaluation", SELLER)
+		self.assertIn("Customer Evaluation / Follow-up", targets)
+		self.assertNotIn("Bid Submitted", targets)
+
+	def test_a_seller_does_not_get_retender_by_stepping_back(self):
+		# Bid Preparation sits behind Bid Submitted, but that move is the workbook's
+		# Retender, so the step back is withheld and the manager-only exits stay hidden.
+		self.assertEqual(
+			self.targets("Opportunity", "Bid Submitted", SELLER),
+			["Customer Evaluation / Follow-up", "On Hold"],
+		)
 
 	def test_awarded_stage_needs_a_manager(self):
 		self.assertNotIn("Contract / PO Awarded", self.targets("Opportunity", "Negotiation", SELLER))

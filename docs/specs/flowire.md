@@ -5,7 +5,7 @@ Frappe app that extends ERPNext; it ships no server of its own.
 
 ## Responsibilities
 
-1. **CRM pipeline rules** — Lead/Opportunity stage and status rules, forward-only
+1. **CRM pipeline rules** — Lead/Opportunity stage and status rules, one stage at a time
    transitions, exit reasons, per-move history (`flowire/crm/`).
 2. **Sales-order guards** — a contract needs a Won opportunity and must fit the
    PO value; submitting creates the project and a draft PG guarantee.

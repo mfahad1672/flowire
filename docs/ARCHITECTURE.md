@@ -24,7 +24,7 @@ the desk — and a distributed transaction between it and ERPNext's ledger.
 
 ## Flows
 
-- `lead-stage-transition` — forward-only stages, exit reason, one history row per move.
+- `lead-stage-transition` — one stage at a time each way, exit reason, one history row per move.
 - `sales-order-to-guarantee` — Won gate + PO-value guard, then project and draft
   guarantee creation, idempotent on retry.
 
