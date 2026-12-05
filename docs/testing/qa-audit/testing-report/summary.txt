@@ -1,0 +1,8 @@
+PASS Accessibility (axe-core): No violations (29 rules passed)
+PASS Console errors: Clean
+PASS Failed requests: All requests succeeded
+PASS Broken links: 0 links checked, none broken
+PASS Images without alt text: 5 images, all described
+PASS Phone layout (390px): Fits the screen
+PASS Responsive (320 / 390 / 768 / 1024 px): Fits every width; tap targets large enough
+PASS Performance: load 61 ms · LCP 68 ms · CLS 0.000 · TTFB 4 ms · 33 KB

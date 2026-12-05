@@ -6,7 +6,7 @@
 <title>Flowire CRM — Excel to Dashboard Testing Report (05 Dec 2026)</title>
 <style>
   :root{
-    --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f6f8fb; --card:#ffffff;
+    --ink:#0f172a; --muted:#46566b; --line:#e2e8f0; --bg:#f6f8fb; --card:#ffffff;
     --brand:#0b5cab; --brand-2:#0c7a5e; --crit:#b42318; --high:#c2410c; --med:#a16207; --low:#0369a1; --pass:#0c7a5e;
   }
   *{box-sizing:border-box}
@@ -26,10 +26,10 @@
   p{margin:8px 0}
   small,.muted{color:var(--muted)}
   table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
-  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
   th{background:#f8fafc;color:#334155;font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
   tr:last-child td{border-bottom:none}
-  code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:1px 5px;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  code{background:#eef2f7;color:#1f2937;border:1px solid #dbe3ec;border-radius:5px;padding:1px 5px;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;word-break:break-word}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
   .chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#f8fafc}
   .chip.crit{background:#fef3f2;border-color:#fecdc9;color:var(--crit)}
@@ -57,6 +57,13 @@
   .st-part{color:var(--high);font-weight:600}
   ul.tight{margin:8px 0 8px 20px;padding:0}
   ul.tight li{margin:5px 0}
+  @media (max-width:420px){
+    main{padding:18px 12px 70px}
+    section{padding:16px 14px}
+    table{font-size:12.8px}
+    th,td{padding:7px 6px;overflow-wrap:anywhere}
+    code{overflow-wrap:anywhere;word-break:break-word}
+  }
   @media print{body{background:#fff}section{break-inside:avoid;border-color:#cbd5e1}header{background:#0b2545 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>

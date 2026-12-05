@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="QA http://localhost:8903/user-guide.html" tests="8" failures="0" timestamp="2026-12-05T07:11:36.072Z">
+    <testcase classname="asterxa.qa" name="Accessibility (axe-core)"></testcase>
+    <testcase classname="asterxa.qa" name="Console errors"></testcase>
+    <testcase classname="asterxa.qa" name="Failed requests"></testcase>
+    <testcase classname="asterxa.qa" name="Broken links"></testcase>
+    <testcase classname="asterxa.qa" name="Images without alt text"></testcase>
+    <testcase classname="asterxa.qa" name="Phone layout (390px)"></testcase>
+    <testcase classname="asterxa.qa" name="Responsive (320 / 390 / 768 / 1024 px)"></testcase>
+    <testcase classname="asterxa.qa" name="Performance"></testcase>
+  </testsuite>
+</testsuites>

@@ -32,7 +32,7 @@
   .sev.med{background:#fefce8;color:var(--med);border:1px solid #fef08a}
   .sev.low{background:#eff6ff;color:var(--low);border:1px solid #bfdbfe}
   .card{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0;background:#fcfdff}
-  .card h4{margin:0 0 6px;font-size:15.5px}
+  .card h3{margin:0 0 6px;font-size:15.5px}
   .card .why{color:var(--muted);font-size:13.5px;margin:6px 0}
   .card pre{margin:10px 0 0;background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.5}
   .pill{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--muted);background:#f8fafc;margin-right:6px}
@@ -45,6 +45,13 @@
   .callout{border-left:4px solid var(--violet);background:#f6f4ff;padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
   .callout.warn{border-left-color:var(--high);background:#fff8f2}
   footer{color:var(--muted);font-size:12.5px;padding:0 20px 60px}
+  @media (max-width:420px){
+    main{padding:18px 12px 70px}
+    section{padding:16px 14px}
+    table{font-size:12.8px}
+    th,td{padding:7px 6px;overflow-wrap:anywhere}
+    code{overflow-wrap:anywhere;word-break:break-word}
+  }
   @media print{body{background:#fff}section{break-inside:avoid}header{background:#132a43!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
@@ -80,7 +87,7 @@
   <h2><span class="num">1</span>P0 — fix before anyone else uses the dashboards</h2>
 
   <div class="card">
-    <h4><span class="sev crit">P0-1</span> &nbsp;Executive dashboard 500 when an EM is released</h4>
+    <h3><span class="sev crit">P0-1</span> &nbsp;Executive dashboard 500 when an EM is released</h3>
     <div class="why">Cause: <code>_guarantee_summary()</code> sums <code>item["bucket"]</code> over the <em>released</em> list, but released items are appended without a bucket (executive_dashboard.py:410-418 vs :461-462). One released EM takes down the whole endpoint.</div>
     <p><span class="pill">file: flowire/flowire/executive_dashboard.py</span><span class="pill">effort: 2 h</span><span class="pill">risk: low</span></p>
 <pre># _guarantees(): give released items the same shape as held ones
@@ -100,7 +107,7 @@ released.append({
   </div>
 
   <div class="card">
-    <h4><span class="sev crit">P0-2</span> &nbsp;One EM / one PG per opportunity — move guarantees to the Guarantee doctype</h4>
+    <h3><span class="sev crit">P0-2</span> &nbsp;One EM / one PG per opportunity — move guarantees to the Guarantee doctype</h3>
     <div class="why">Guarantees currently live as ~20 custom columns on <code>Opportunity</code>, so the register can only ever show the last one written. The workbook has 8 EMs and 17 BGs against 6 customers; HEC alone needs 8 active PGs. A <code>Guarantee</code> doctype already exists with the right fields (party, project, bidder, bank, percentage, issue/validity/release, remarks) and <strong>zero records</strong>.</div>
     <p><span class="pill">model + hooks</span><span class="pill">effort: 3–4 d</span><span class="pill">risk: medium</span></p>
     <ul class="tight">
@@ -114,7 +121,7 @@ released.append({
   </div>
 
   <div class="card">
-    <h4><span class="sev crit">P0-3</span> &nbsp;Import: preview says 13 valid, import creates 0</h4>
+    <h3><span class="sev crit">P0-3</span> &nbsp;Import: preview says 13 valid, import creates 0</h3>
     <div class="why">Three separate gaps: (1) there is no mapping target for <em>Opportunity From</em>, (2) the party is never resolved or created, (3) the preview runs a weaker validation than the save. The error only appears after the user has committed.</div>
     <p><span class="pill">front end + API</span><span class="pill">effort: 2 d</span><span class="pill">risk: medium</span></p>
     <ul class="tight">
@@ -128,7 +135,7 @@ released.append({
   </div>
 
   <div class="card">
-    <h4><span class="sev crit">P0-4</span> &nbsp;Employee expenses cannot be created (setup blocker, not code)</h4>
+    <h3><span class="sev crit">P0-4</span> &nbsp;Employee expenses cannot be created (setup blocker, not code)</h3>
     <div class="why">No Employee master, no default accounts on Expense Claim Types, no Projects. A test Employee + Project were created and the claim still failed: <em>“Set the default account for the Expense Claim Type Travel”</em>. Until this is configured, the executive cost half is permanently zero.</div>
     <p><span class="pill">HRMS setup</span><span class="pill">effort: 0.5–1 d</span><span class="pill">owner: accounts + HR</span></p>
     <ul class="tight">
@@ -145,7 +152,7 @@ released.append({
   <h2><span class="num">2</span>P1 — wrong numbers on screen</h2>
 
   <div class="card">
-    <h4><span class="sev high">P1-1</span> &nbsp;Guarantee dates are discarded (everything “undated”)</h4>
+    <h3><span class="sev high">P1-1</span> &nbsp;Guarantee dates are discarded (everything “undated”)</h3>
     <div class="why"><code>_text()</code> returns None for anything that is not a <code>str</code>; SQL reads hand back <code>datetime.date</code>. So <code>_date()</code> nulls every issue and expiry, all guarantees fall into <code>undated</code>, and the 30-day expiry alert — the main reason the register exists — can never fire.</div>
     <p><span class="pill">executive_dashboard.py</span><span class="pill">effort: 1 h</span></p>
 <pre>def _date(value):
@@ -157,7 +164,7 @@ released.append({
   </div>
 
   <div class="card">
-    <h4><span class="sev high">P1-2</span> &nbsp;Currency is mislabelled across KPIs and guarantees</h4>
+    <h3><span class="sev high">P1-2</span> &nbsp;Currency is mislabelled across KPIs and guarantees</h3>
     <div class="why">“WON VALUE USD 50,000,000” for a PKR 50M contract; a PKR guarantee displayed in USD because it inherits the opportunity currency. Guarantees have no currency of their own and the KPI band prints the label of the first row.</div>
     <p><span class="pill">dashboard + Guarantee model</span><span class="pill">effort: 1 d</span></p>
     <ul class="tight">
@@ -168,7 +175,7 @@ released.append({
   </div>
 
   <div class="card">
-    <h4><span class="sev high">P1-3</span> &nbsp;Bidder / Entity masters block the workbook's data</h4>
+    <h3><span class="sev high">P1-3</span> &nbsp;Bidder / Entity masters block the workbook's data</h3>
     <div class="why">AISNET, NLP, AIS, DGIP, DGDP, DEPO are Link fields; none exist. Users hit a raw <code>LinkValidationError</code> with no way to create the master inline.</div>
     <p><span class="pill">front end</span><span class="pill">effort: 4 h</span></p>
     <ul class="tight">
@@ -179,7 +186,7 @@ released.append({
   </div>
 
   <div class="card">
-    <h4><span class="sev high">P1-4</span> &nbsp;Two dashboards, two PG definitions</h4>
+    <h3><span class="sev high">P1-4</span> &nbsp;Two dashboards, two PG definitions</h3>
     <div class="why">212.63M vs 198.36M for “PG” on two screens. Both are right; neither says which universe it counts.</div>
     <p><span class="pill">UX</span><span class="pill">effort: 3 h</span></p>
     <ul class="tight">
@@ -189,7 +196,7 @@ released.append({
   </div>
 
   <div class="card">
-    <h4><span class="sev high">P1-5</span> &nbsp;Duplicate parties and opportunities</h4>
+    <h3><span class="sev high">P1-5</span> &nbsp;Duplicate parties and opportunities</h3>
     <div class="why">“DEEP - NADRA” vs “Deep Nadra”; “Directorate 8 Data Center” vs “Directorate 8 Datacenter” created duplicate pipeline entries that inflate record counts on the dashboard (47 records).</div>
     <p><span class="pill">front end + API</span><span class="pill">effort: 1 d</span></p>
     <ul class="tight">

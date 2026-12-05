@@ -1,0 +1,115 @@
+{
+ "checks": {
+  "url": "http://localhost:8903/improvements-and-fixes.html",
+  "title": "Flowire CRM — Improvement & Fix Plan (no changes applied)",
+  "at": "2026-12-05T07:11:53.303Z",
+  "a11y": {
+   "violations": [],
+   "passes": 26
+  },
+  "console": [],
+  "failedRequests": [],
+  "links": {
+   "checked": 0,
+   "broken": []
+  },
+  "images": {
+   "total": 0,
+   "missingAlt": []
+  },
+  "phone": {
+   "width": 390,
+   "overflowPx": 0
+  },
+  "widths": [
+   {
+    "width": 320,
+    "overflowPx": 0
+   },
+   {
+    "width": 390,
+    "overflowPx": 0
+   },
+   {
+    "width": 768,
+    "overflowPx": 0
+   },
+   {
+    "width": 1024,
+    "overflowPx": 0
+   }
+  ],
+  "smallTargets": [],
+  "perf": {
+   "loadMs": 45,
+   "lcpMs": 60,
+   "cls": 0,
+   "ttfbMs": 6,
+   "transferKb": 20
+  },
+  "shots": {
+   "desktop": "desktop.png",
+   "phone": "phone.png"
+  }
+ },
+ "results": [
+  {
+   "id": "accessibility",
+   "name": "Accessibility (axe-core)",
+   "verdict": "pass",
+   "summary": "No violations (26 rules passed)",
+   "details": []
+  },
+  {
+   "id": "console",
+   "name": "Console errors",
+   "verdict": "pass",
+   "summary": "Clean",
+   "details": []
+  },
+  {
+   "id": "requests",
+   "name": "Failed requests",
+   "verdict": "pass",
+   "summary": "All requests succeeded",
+   "details": []
+  },
+  {
+   "id": "links",
+   "name": "Broken links",
+   "verdict": "pass",
+   "summary": "0 links checked, none broken",
+   "details": []
+  },
+  {
+   "id": "images",
+   "name": "Images without alt text",
+   "verdict": "pass",
+   "summary": "0 images, all described",
+   "details": []
+  },
+  {
+   "id": "phone",
+   "name": "Phone layout (390px)",
+   "verdict": "pass",
+   "summary": "Fits the screen",
+   "details": []
+  },
+  {
+   "id": "responsive",
+   "name": "Responsive (320 / 390 / 768 / 1024 px)",
+   "verdict": "pass",
+   "summary": "Fits every width; tap targets large enough",
+   "details": []
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "verdict": "pass",
+   "summary": "load 45 ms · LCP 60 ms · CLS 0.000 · TTFB 6 ms · 20 KB",
+   "details": [
+    "Thresholds (Google Web Vitals): LCP good ≤ 2.5 s, poor > 4 s; CLS good ≤ 0.1, poor > 0.25."
+   ]
+  }
+ ]
+}
