@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowire CRM — Improvement &amp; Fix Plan (no changes applied)</title>
+<style>
+  :root{--ink:#0f172a;--muted:#5b6b7f;--line:#e2e8f0;--bg:#f6f8fb;--brand:#0b5cab;--green:#0c7a5e;--crit:#b42318;--high:#c2410c;--med:#a16207;--low:#0369a1;--violet:#5b21b6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:linear-gradient(120deg,#132a43,#0b5cab 60%,#5b21b6);color:#fff;padding:38px 28px 30px}
+  header .wrap,main,footer{max-width:1180px;margin:0 auto}
+  header .eyebrow{font-size:11px;letter-spacing:.15em;text-transform:uppercase;opacity:.85}
+  header h1{margin:8px 0 8px;font-size:30px;line-height:1.2}
+  header p{margin:0;opacity:.93;max-width:850px}
+  header .meta{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+  header .meta span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);padding:5px 10px;border-radius:999px;font-size:12px}
+  main{padding:26px 20px 70px}
+  section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:20px}
+  h2{margin:0 0 14px;font-size:20px;letter-spacing:-.01em}
+  h2 .num{display:inline-flex;width:26px;height:26px;border-radius:8px;background:#eef2ff;color:var(--violet);align-items:center;justify-content:center;font-size:13px;margin-right:10px;font-weight:700}
+  h3{margin:20px 0 8px;font-size:16px}
+  p{margin:8px 0}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f8fafc;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;color:#334155}
+  tr:last-child td{border-bottom:none}
+  code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:1px 5px;font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .sev{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.02em}
+  .sev.crit{background:#fef3f2;color:var(--crit);border:1px solid #fecdc9}
+  .sev.high{background:#fff7ed;color:var(--high);border:1px solid #fed7aa}
+  .sev.med{background:#fefce8;color:var(--med);border:1px solid #fef08a}
+  .sev.low{background:#eff6ff;color:var(--low);border:1px solid #bfdbfe}
+  .card{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0;background:#fcfdff}
+  .card h4{margin:0 0 6px;font-size:15.5px}
+  .card .why{color:var(--muted);font-size:13.5px;margin:6px 0}
+  .card pre{margin:10px 0 0;background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.5}
+  .pill{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--muted);background:#f8fafc;margin-right:6px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+  .kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fbfdff}
+  .kpi .v{font-size:22px;font-weight:700}
+  .kpi .l{font-size:12.5px;color:var(--muted)}
+  ul.tight{margin:8px 0 8px 20px}
+  ul.tight li{margin:5px 0}
+  .callout{border-left:4px solid var(--violet);background:#f6f4ff;padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.warn{border-left-color:var(--high);background:#fff8f2}
+  footer{color:var(--muted);font-size:12.5px;padding:0 20px 60px}
+  @media print{body{background:#fff}section{break-inside:avoid}header{background:#132a43!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Remediation plan · no code changed in this cycle</div>
+    <h1>Improvements and fixes — Flowire CRM</h1>
+    <p>Prioritised fixes for the defects found while loading <em>Sales Dashboard-1.xlsx</em> into the CRM (see the testing report). Each item states the cause, the fix, where it lives, how long it should take and how to prove it is done. Ordered by business impact, not by file.</p>
+    <div class="meta">
+      <span>4 P0 · 5 P1 · 5 P2 · 3 P3</span>
+      <span>Estimated effort: 9–12 engineering days + 1 day HRMS setup</span>
+      <span>Nothing below has been applied</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section>
+  <h2><span class="num">0</span>If only three things get fixed</h2>
+  <div class="grid">
+    <div class="kpi"><div class="v">P0-1</div><div class="l">Make the executive dashboard survive a released EM (a 3-line change stops a full page outage).</div></div>
+    <div class="kpi"><div class="v">P0-2</div><div class="l">Move guarantees to the <code>Guarantee</code> doctype so a project can hold many EMs and PGs.</div></div>
+    <div class="kpi"><div class="v">P0-3</div><div class="l">Fix the import: party resolution + Opportunity From + preview parity, so a sheet can actually be loaded.</div></div>
+  </div>
+  <div class="callout warn">
+    <strong>Until P0-2 lands, do not migrate the BG sheet.</strong> Every second guarantee on the same project silently destroys the first — 135,000,000 was lost in this test alone, with no warning and no audit trail.
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">1</span>P0 — fix before anyone else uses the dashboards</h2>
+
+  <div class="card">
+    <h4><span class="sev crit">P0-1</span> &nbsp;Executive dashboard 500 when an EM is released</h4>
+    <div class="why">Cause: <code>_guarantee_summary()</code> sums <code>item["bucket"]</code> over the <em>released</em> list, but released items are appended without a bucket (executive_dashboard.py:410-418 vs :461-462). One released EM takes down the whole endpoint.</div>
+    <p><span class="pill">file: flowire/flowire/executive_dashboard.py</span><span class="pill">effort: 2 h</span><span class="pill">risk: low</span></p>
+<pre># _guarantees(): give released items the same shape as held ones
+released.append({
+    "opportunity": row.get("name"),
+    "type": kind,
+    "beneficiary": row.get("party_name") or row.get("customer_name"),
+    "amount": current or legacy,
+    ...
+    "bucket": "released",          # ← add
+})
+
+# _guarantee_summary(): never assume the key exists
+"expiring": sum(i["amount"] for i in items if i.get("bucket") == "expiring"),
+"expired":  sum(i["amount"] for i in items if i.get("bucket") == "expired"),</pre>
+    <p class="why"><strong>Proof:</strong> mark one EM received, reload /projects/executive — page renders, “EM received back” shows the amount. Add a regression test that builds a released EM row and asserts the summary returns 200.</p>
+  </div>
+
+  <div class="card">
+    <h4><span class="sev crit">P0-2</span> &nbsp;One EM / one PG per opportunity — move guarantees to the Guarantee doctype</h4>
+    <div class="why">Guarantees currently live as ~20 custom columns on <code>Opportunity</code>, so the register can only ever show the last one written. The workbook has 8 EMs and 17 BGs against 6 customers; HEC alone needs 8 active PGs. A <code>Guarantee</code> doctype already exists with the right fields (party, project, bidder, bank, percentage, issue/validity/release, remarks) and <strong>zero records</strong>.</div>
+    <p><span class="pill">model + hooks</span><span class="pill">effort: 3–4 d</span><span class="pill">risk: medium</span></p>
+    <ul class="tight">
+      <li>Make <code>Guarantee.opportunity</code> mandatory; allow many per opportunity.</li>
+      <li>On Guarantee save, recompute the Opportunity mirror fields (<code>custom_bid_security</code> = SUM of open EMs, <code>custom_pg_amount</code> = SUM of open PGs) — keeps the existing dashboards working during migration.</li>
+      <li>Read the register from <code>Guarantee</code>, not from Opportunity columns; keep the legacy fallback for one release.</li>
+      <li>Add a data patch that creates one Guarantee per existing opportunity that has mirror values.</li>
+      <li>UI: the “Performance / Bank Guarantee” tab becomes a child-table list with Add / Release actions.</li>
+    </ul>
+    <p class="why"><strong>Proof:</strong> import the 17 BG rows — 17 records, HEC shows 8, totals = 400,815,470.</p>
+  </div>
+
+  <div class="card">
+    <h4><span class="sev crit">P0-3</span> &nbsp;Import: preview says 13 valid, import creates 0</h4>
+    <div class="why">Three separate gaps: (1) there is no mapping target for <em>Opportunity From</em>, (2) the party is never resolved or created, (3) the preview runs a weaker validation than the save. The error only appears after the user has committed.</div>
+    <p><span class="pill">front end + API</span><span class="pill">effort: 2 d</span><span class="pill">risk: medium</span></p>
+    <ul class="tight">
+      <li>Add mapping targets: <em>Opportunity From</em> (default “Customer”, or infer from whether the party is a Lead), <em>Currency</em>, <em>Region</em>, <em>Comments</em>, <em>Bidder</em>.</li>
+      <li>Resolve party: exact match on Customer → Lead → <em>create Lead</em> (ask the user once: “12 parties will be created”). Never fail silently.</li>
+      <li>Run the real save validation in the preview (dry-run through the same controller) so “valid” means valid.</li>
+      <li>Resolve owner by name → user e-mail, with a mapping step that shows “Jamal → Administrator (no user)”.</li>
+      <li>Report a per-row error file that names the field, not just the message.</li>
+    </ul>
+    <p class="why"><strong>Proof:</strong> re-import Sheet1 unchanged — 13 created, preview count equals created count.</p>
+  </div>
+
+  <div class="card">
+    <h4><span class="sev crit">P0-4</span> &nbsp;Employee expenses cannot be created (setup blocker, not code)</h4>
+    <div class="why">No Employee master, no default accounts on Expense Claim Types, no Projects. A test Employee + Project were created and the claim still failed: <em>“Set the default account for the Expense Claim Type Travel”</em>. Until this is configured, the executive cost half is permanently zero.</div>
+    <p><span class="pill">HRMS setup</span><span class="pill">effort: 0.5–1 d</span><span class="pill">owner: accounts + HR</span></p>
+    <ul class="tight">
+      <li>For each Expense Claim Type (Calls, Food, Medical, Others, Travel) set a default expense account.</li>
+      <li>Create the employee master (or sync from payroll) and set each employee's expense approver.</li>
+      <li>Create Projects (or make Project optional without breaking attribution) before expenses are posted.</li>
+      <li>Add an onboarding checklist page in Settings that flags missing master data.</li>
+    </ul>
+    <p class="why"><strong>Proof:</strong> create and approve one claim; it appears in “Expenses unpaid” and in the executive cost strip.</p>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">2</span>P1 — wrong numbers on screen</h2>
+
+  <div class="card">
+    <h4><span class="sev high">P1-1</span> &nbsp;Guarantee dates are discarded (everything “undated”)</h4>
+    <div class="why"><code>_text()</code> returns None for anything that is not a <code>str</code>; SQL reads hand back <code>datetime.date</code>. So <code>_date()</code> nulls every issue and expiry, all guarantees fall into <code>undated</code>, and the 30-day expiry alert — the main reason the register exists — can never fire.</div>
+    <p><span class="pill">executive_dashboard.py</span><span class="pill">effort: 1 h</span></p>
+<pre>def _date(value):
+    if isinstance(value, (date, datetime)):
+        return value.strftime("%Y-%m-%d")
+    raw = _text(value)
+    ...</pre>
+    <p class="why"><strong>Proof:</strong> the HEC PG with validity 2028-06-24 renders in ISSUE/EXPIRY and counts as ACTIVE; a guarantee expiring in 10 days lands in EXPIRING.</p>
+  </div>
+
+  <div class="card">
+    <h4><span class="sev high">P1-2</span> &nbsp;Currency is mislabelled across KPIs and guarantees</h4>
+    <div class="why">“WON VALUE USD 50,000,000” for a PKR 50M contract; a PKR guarantee displayed in USD because it inherits the opportunity currency. Guarantees have no currency of their own and the KPI band prints the label of the first row.</div>
+    <p><span class="pill">dashboard + Guarantee model</span><span class="pill">effort: 1 d</span></p>
+    <ul class="tight">
+      <li>Add <code>currency</code> + <code>exchange_rate</code> to Guarantee (default company currency).</li>
+      <li>Convert every total to company currency and print one label; show the source currency as a secondary line.</li>
+      <li>Never sum across currencies without conversion — split the card if conversion is unknown.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h4><span class="sev high">P1-3</span> &nbsp;Bidder / Entity masters block the workbook's data</h4>
+    <div class="why">AISNET, NLP, AIS, DGIP, DGDP, DEPO are Link fields; none exist. Users hit a raw <code>LinkValidationError</code> with no way to create the master inline.</div>
+    <p><span class="pill">front end</span><span class="pill">effort: 4 h</span></p>
+    <ul class="tight">
+      <li>Link fields get “+ Create …” inline (Frappe link control already supports it — expose it).</li>
+      <li>Seed the known bidders/entities once (AISNET, NLP, AIS, NLG, Netcomm, DGIP, DGDP, DEPO) via a fixture.</li>
+      <li>In the import preview, list unknown links with a one-click “create all”.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h4><span class="sev high">P1-4</span> &nbsp;Two dashboards, two PG definitions</h4>
+    <div class="why">212.63M vs 198.36M for “PG” on two screens. Both are right; neither says which universe it counts.</div>
+    <p><span class="pill">UX</span><span class="pill">effort: 3 h</span></p>
+    <ul class="tight">
+      <li>Label each card: “held (excludes released)” / “all (incl. released 14.3M)”.</li>
+      <li>Use one shared helper for guarantee totals so the numbers cannot diverge.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h4><span class="sev high">P1-5</span> &nbsp;Duplicate parties and opportunities</h4>
+    <div class="why">“DEEP - NADRA” vs “Deep Nadra”; “Directorate 8 Data Center” vs “Directorate 8 Datacenter” created duplicate pipeline entries that inflate record counts on the dashboard (47 records).</div>
+    <p><span class="pill">front end + API</span><span class="pill">effort: 1 d</span></p>
+    <ul class="tight">
+      <li>On company/project blur, show “Did you mean …?” using a trigram match (Postgres <code>similarity()</code>), with existing matches ranked.</li>
+      <li>Normalise party names (trim, collapse spaces, case-insensitive unique index on lead/customer company).</li>
+      <li>Add a “merge duplicates” admin action with an audit trail.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">3</span>P2 — usability and data quality</h2>
+  <table>
+    <tr><th style="width:9%">ID</th><th style="width:26%">Improvement</th><th>Detail</th><th style="width:9%">Effort</th></tr>
+    <tr><td>P2-1</td><td>Excel statuses must be storable</td><td>Pre-RFP Working / Tender to be Published Soon / LOI received are the team's real vocabulary; give Opportunity a free-text “status note” that shows on the card, or add the stages with the correct <code>stage_type</code>. Stop rejecting them as “lead only”.</td><td>4 h</td></tr>
+    <tr><td>P2-2</td><td>Project name length</td><td><code>custom_project_name</code> is capped at 140 chars; tender titles run to 200+. Raise to 255 and truncate with an ellipsis in lists, never at save time.</td><td>1 h</td></tr>
+    <tr><td>P2-3</td><td>Register beneficiary column</td><td>Print the customer name, not <code>CRM-LEAD-2026-00009</code>. Move the internal ID into a tooltip.</td><td>2 h</td></tr>
+    <tr><td>P2-4</td><td>Opportunity → Quotation</td><td>Sales shows zero against a Won 50M contract. Add “Create Quotation” on a Won opportunity so the Sales workspace reflects CRM outcomes.</td><td>2 d</td></tr>
+    <tr><td>P2-5</td><td>Lead needs a project name to exist</td><td>Make <code>custom_project_name</code> optional on Lead (it is mandatory today and blocks integrations).</td><td>1 h</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="num">4</span>P3 — polish and guardrails</h2>
+  <table>
+    <tr><th style="width:9%">ID</th><th style="width:26%">Item</th><th>Detail</th><th style="width:9%">Effort</th></tr>
+    <tr><td>P3-1</td><td>Hydration error #418</td><td>Fix the server/client text mismatch (usually a date or a formatted number rendered on the server). It currently buries real console errors.</td><td>3 h</td></tr>
+    <tr><td>P3-2</td><td>“Page 0 of 0”</td><td>Empty purchasing/invoice lists should show a proper empty state with an action, and page 1 of 1.</td><td>1 h</td></tr>
+    <tr><td>P3-3</td><td>Pre-import workbook check</td><td>Warn on broken formulas (BG sheet: TOTAL BG 2,896,578 vs column ≈400,815,470; “To Be Released” = #VALUE!) and on blank required cells before anything is written.</td><td>1 d</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="num">5</span>Data-model recommendation (the one that removes most future pain)</h2>
+  <p>Keep the workbook as the source of truth for the bid register and make the CRM its system of record with four normalised documents instead of ~20 columns on Opportunity:</p>
+  <table>
+    <tr><th>Document</th><th>Holds</th><th>Replaces</th></tr>
+    <tr><td><code>Guarantee</code> (existing, unused)</td><td>One EM or PG: type, amount, currency, bank, instrument no., issue, validity, release, percentage, bidder, entity, beneficiary, remarks — <em>many per opportunity</em></td><td>custom_bid_security, custom_pg_* (mirrors kept only for compatibility)</td></tr>
+    <tr><td><code>Bid</code> (new child of Opportunity)</td><td>Bidder, partner/JV, region, submitted-by entity, submission date, technical/financial status</td><td>Bidder/region/partner columns that do not exist today</td></tr>
+    <tr><td><code>Opportunity</code></td><td>Commercial spine: party, project, value, stage, owner, expected close</td><td>—</td></tr>
+    <tr><td><code>Expense Claim</code> (ERPNext)</td><td>Employee spend with project attribution</td><td>Nothing — it just needs configuring</td></tr>
+  </table>
+  <div class="callout">
+    <strong>Sequence that keeps the business running:</strong> (1) fix P0-1 today; (2) configure HRMS (P0-4) in parallel; (3) build the Guarantee-normalisation behind the mirror fields (P0-2), so dashboards keep working while data moves; (4) fix import (P0-3) last, once parties and guarantees have a stable home.
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">6</span>Acceptance checklist for the next cycle</h2>
+  <table>
+    <tr><th>#</th><th>Check</th><th>Passes when</th></tr>
+    <tr><td>1</td><td>Release an EM</td><td>Executive dashboard returns 200; “EM received back” = the released amount; the page does not lose any other card.</td></tr>
+    <tr><td>2</td><td>Load the BG sheet</td><td>17 guarantees stored against 6 customers; HEC shows 8; total = 400,815,470; every expiry date visible.</td></tr>
+    <tr><td>3</td><td>Load Sheet1</td><td>13 opportunities created by the Import button with 0 manual edits; preview count = created count; owner mapped or explicitly confirmed.</td></tr>
+    <tr><td>4</td><td>Employee expense</td><td>One approved unpaid claim appears in “Expenses unpaid” and in the executive cost strip for its project.</td></tr>
+    <tr><td>5</td><td>Currency</td><td>No PKR figure is ever labelled USD; every guarantee shows its own currency.</td></tr>
+    <tr><td>6</td><td>Duplicates</td><td>Typing “Deep Nadra” a second time offers the existing record instead of creating a new one.</td></tr>
+    <tr><td>7</td><td>Reconciliation</td><td>Workbook total = dashboard total for EM, PG and pipeline, to the rupee.</td></tr>
+  </table>
+</section>
+
+</main>
+<footer>
+  Flowire CRM · improvement and fix plan, 05 Dec 2026 · no code changes were made in this cycle · companion to <em>testing-report.html</em> and <em>user-guide.html</em>.
+</footer>
+</body>
+</html>

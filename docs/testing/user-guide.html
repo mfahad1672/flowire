@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowire CRM — End-to-End User Guide: Sales Dashboard workbook → dashboards</title>
+<style>
+  :root{--ink:#111827;--muted:#5b6b7f;--line:#e5e7eb;--bg:#f7f9fc;--brand:#0b5cab;--green:#0c7a5e;--amber:#b45309;--red:#b42318;--soft:#eef4fb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.68 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:linear-gradient(120deg,#0b2545,#0b5cab 62%,#0c7a5e);color:#fff;padding:42px 28px 34px}
+  header .wrap,main,footer{max-width:1080px;margin:0 auto}
+  header .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.85}
+  header h1{margin:10px 0 8px;font-size:31px;line-height:1.22}
+  header p{margin:0;opacity:.94;max-width:800px}
+  header .meta{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+  header .meta span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);padding:5px 10px;border-radius:999px;font-size:12px}
+  main{padding:26px 20px 70px}
+  section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 26px;margin-bottom:20px}
+  h2{margin:0 0 12px;font-size:21px;letter-spacing:-.01em}
+  h2 .num{display:inline-flex;width:28px;height:28px;border-radius:9px;background:var(--soft);color:var(--brand);align-items:center;justify-content:center;font-size:13.5px;margin-right:10px;font-weight:700}
+  h3{margin:24px 0 8px;font-size:16.5px}
+  h4{margin:16px 0 6px;font-size:14.5px;color:#1f2937}
+  p{margin:9px 0}
+  ol,ul{margin:10px 0 10px 22px}
+  li{margin:6px 0}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.8px}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f8fafc;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;color:#334155}
+  tr:last-child td{border-bottom:none}
+  code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:1px 5px;font-size:12.8px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .step{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+  .step .n{flex:0 0 30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13.5px}
+  .step .body{flex:1}
+  .step h4{margin:2px 0 4px}
+  .path{display:inline-block;background:#0f172a;color:#e5edf7;border-radius:8px;padding:3px 9px;font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace;margin:2px 0}
+  .note{border-left:4px solid var(--brand);background:#f1f7fd;padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .note.warn{border-left-color:var(--amber);background:#fffbeb}
+  .note.bad{border-left-color:var(--red);background:#fff5f4}
+  .note.ok{border-left-color:var(--green);background:#f2fbf7}
+  .shot{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0;background:#fff}
+  .shot img{display:block;width:100%;height:auto}
+  .shot figcaption{padding:8px 12px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);background:#fcfdff}
+  .sample{background:#fbfdff;border:1px dashed #b9cfe8;border-radius:12px;padding:16px 18px;margin:14px 0}
+  .sample h4{margin-top:0;color:var(--brand)}
+  .tag{display:inline-block;font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);background:#f8fafc;color:var(--muted);margin-right:6px}
+  .pill-ok{background:#ecfdf5;border-color:#a7f3d0;color:#0c7a5e}
+  .pill-bad{background:#fef3f2;border-color:#fecdc9;color:#b42318}
+  .toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:8px 0 0}
+  .toc a{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;color:var(--ink);background:#fcfdff;font-size:14px}
+  .toc a:hover{border-color:#b9cfe8;background:#f6faff}
+  .toc small{display:block;color:var(--muted);font-size:12px}
+  footer{color:var(--muted);font-size:12.5px;padding:0 20px 60px}
+  @media print{body{background:#fff}section{break-inside:avoid}header{background:#0b2545!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">User guide · Flowire CRM</div>
+    <h1>From the Sales Dashboard workbook to a verified dashboard — end to end</h1>
+    <p>How to take a row from <em>Sales Dashboard-1.xlsx</em>, create the client, the opportunity and its earnest money / bank guarantee in the CRM, and prove the numbers reached the dashboards correctly. Written from a real run on <strong>05 Dec 2026</strong> against <code>http://4.193.107.21:8084</code>, with a complete worked example.</p>
+    <div class="meta"><span>Audience: sales ops, CRM admin</span><span>Time: 12–15 min per opportunity</span><span>Prerequisites: CRM user with Sales Manager role</span></div>
+  </div>
+</header>
+
+<main>
+
+<section>
+  <h2>Contents</h2>
+  <div class="toc">
+    <a href="#s1">1 · Before you start <small>Access, roles, master data</small></a>
+    <a href="#s2">2 · The workbook → CRM map <small>What each column becomes</small></a>
+    <a href="#s3">3 · Step by step <small>Client → opportunity → EM → PG</small></a>
+    <a href="#s4">4 · Worked sample <small>DEEP - NADRA, complete record</small></a>
+    <a href="#s5">5 · Bulk import <small>What works and what does not</small></a>
+    <a href="#s6">6 · Verify the dashboards <small>The numbers that must match</small></a>
+    <a href="#s7">7 · Troubleshooting <small>Real errors, real fixes</small></a>
+    <a href="#s8">8 · Release checklist <small>Sign-off form</small></a>
+  </div>
+</section>
+
+<section id="s1">
+  <h2><span class="num">1</span>Before you start</h2>
+  <h3>1.1 Access</h3>
+  <ol>
+    <li>Open <span class="path">http://4.193.107.21:8084</span> (also reachable as <span class="path">http://verp.netlogg.com:8084</span>).</li>
+    <li>Sign in. The header shows the company — every figure on every dashboard is for <strong>Netlogg Private Limited</strong>; a different company gives a different (usually empty) dashboard.</li>
+    <li>Use the left rail: <strong>CRM</strong> (leads, opportunities, dashboard), <strong>Sales</strong>, <strong>Purchasing</strong>, <strong>Projects → Executive dashboard</strong>, <strong>Employees</strong>, <strong>Payroll</strong>.</li>
+  </ol>
+
+  <h3>1.2 Master data that must exist first</h3>
+  <table>
+    <tr><th>Master</th><th>Why it is needed</th><th>Where</th></tr>
+    <tr><td>Lead or Customer for the client</td><td>Every opportunity hangs off a party; the client name in the workbook must exist exactly once</td><td>CRM → Leads / Customers</td></tr>
+    <tr><td>Users (account managers)</td><td>The Owner and Account Manager fields only accept a user e-mail, not a name</td><td>Settings → Users</td></tr>
+    <tr><td>Company Bidder</td><td>The Bidder and Submitted-By (Entity) fields are links; “AISNET”, “NLP”, “AIS” must be created or selected</td><td>Master data → Company Bidder</td></tr>
+    <tr><td>Project</td><td>Employee expenses attribute to a project; without one the cost strip stays empty</td><td>Projects</td></tr>
+    <tr><td>Expense Claim Type accounts</td><td>Without a default account per type, no expense claim can be created</td><td>HR setup</td></tr>
+  </table>
+  <div class="note warn"><strong>Do this first, once.</strong> Nine of the ten errors in section 7 come from missing master data, not from the form.</div>
+</section>
+
+<section id="s2">
+  <h2><span class="num">2</span>The workbook → CRM map</h2>
+  <p>Sheet1 is the pipeline. Each column lands somewhere specific — some have no home in the CRM today, and those are listed honestly.</p>
+  <table>
+    <tr><th style="width:22%">Sheet1 column</th><th style="width:30%">CRM field (Opportunity)</th><th>Notes</th></tr>
+    <tr><td>Company Name</td><td><code>Party Name</code> → lead/customer, shown as <code>Company Name</code></td><td>Must already exist (or create it in the same step). “DEEP - NADRA” and “Deep Nadra” are different parties — pick one spelling and keep it.</td></tr>
+    <tr><td>Opportunity (project)</td><td><code>Project Name</code></td><td>Maximum 140 characters; longer tender titles are truncated at save.</td></tr>
+    <tr><td>Status (Pre-RFP Working, Submitted, LOI received…)</td><td><code>Sales Stage</code> + <code>Remarks</code></td><td>The workbook’s wording is not a valid stage; store the nearest stage and keep the exact wording in Remarks as <code>[Excel status: …]</code>.</td></tr>
+    <tr><td>Estimated Value (“USD-6 Million”)</td><td><code>Opportunity Amount</code> + <code>Currency</code></td><td>Enter 6000000 with currency USD. Never type “USD-6 Million” into the amount.</td></tr>
+    <tr><td>Submitted / Closing (Q4-26, 13-Jan-26)</td><td><code>Submission Date</code> / <code>Expected Closing</code></td><td>Q4-26 → 2026-12-31; Q1 → 2026-03-31.</td></tr>
+    <tr><td>Owner (I: Jamal / E: Huawei)</td><td><code>Opportunity Owner</code>, <code>Account Manager</code>, <code>Remarks</code></td><td>Only users can own a record; keep the workbook’s initials in Remarks.</td></tr>
+    <tr><td>Bidder (AISNET, NLP)</td><td><code>Bidder Name</code> (link to Company Bidder)</td><td>Must exist in the master; otherwise the record cannot be saved with a bidder.</td></tr>
+    <tr><td>Region (North)</td><td><em>no field today</em></td><td>Record it in Remarks/territory until a Region field exists.</td></tr>
+    <tr><td>Partner / JV (Netlogg / AIS)</td><td><em>no field today</em></td><td>Record it in Remarks.</td></tr>
+    <tr><td>Comments</td><td><code>Remarks</code></td><td>Free text; also the place for the Excel status and owner initials.</td></tr>
+  </table>
+  <div class="note"><strong>EM sheet → guarantee block on the opportunity</strong>: Amount → <code>EM Amount</code>, Entity → <code>Submitted By</code>, Issue date → <code>Submission Date</code>, Expiry → <code>Valid Till</code>, Status Received → mark <em>Released</em> with the release date.<br>
+  <strong>BG sheet → performance guarantee block</strong>: Amount → <code>PG Amount</code>, Contract value → <code>PO / Contract Value</code>, Bank → <code>Issuing Bank</code>, Issue/Expiry → <code>Submission Date</code>/<code>Validity</code>, Tenure (years) → compute the expiry date.</div>
+</section>
+
+<section id="s3">
+  <h2><span class="num">3</span>Step by step — one opportunity end to end</h2>
+
+  <div class="step"><div class="n">1</div><div class="body">
+    <h4>Create or confirm the client</h4>
+    <p>Go to <strong>CRM → Leads</strong>. Search the company name first — if it exists, open it; do not create a second spelling. Otherwise <strong>New Lead</strong>: Lead Name, Company Name, Source (Reference for workbook rows), Project Name (the form requires it), Save.</p>
+  </div></div>
+
+  <div class="step"><div class="n">2</div><div class="body">
+    <h4>Create the opportunity</h4>
+    <p><strong>CRM → Opportunities → New Opportunity</strong>. Fill in this order — the form enables fields as you go:</p>
+    <ol>
+      <li><strong>Opportunity From</strong> = Customer (or Lead), then <strong>Party Name</strong> = the client you just confirmed.</li>
+      <li><strong>Project Name</strong> = the workbook “Opportunity” text.</li>
+      <li><strong>Sales Stage</strong>, <strong>Probability</strong>, <strong>Submission Date</strong>, <strong>Expected Closing</strong>.</li>
+      <li><strong>Opportunity Amount</strong> + <strong>Currency</strong> (PKR unless the sheet says USD).</li>
+      <li><strong>Opportunity Owner</strong> and <strong>Account Manager</strong> — pick a user; type the workbook initials into Remarks.</li>
+      <li><strong>Bidder Name</strong> — only if the bidder exists in Company Bidder.</li>
+      <li><strong>Remarks</strong>: <code>[Excel status: …] [XL owner: …]</code> + the sheet’s comment text.</li>
+      <li>Save. Note the ID (<code>CRM-OPP-2026-…</code>) — it is what you will check later.</li>
+    </ol>
+    <div class="note warn">If the stage is set to <strong>Contract / PO Awarded</strong> the form demands PO/Contract No, PO Date, Actual PO Value, attachment and “Won Approved By”. That is intentional — have those documents before you move the stage.</div>
+  </div></div>
+
+  <div class="step"><div class="n">3</div><div class="body">
+    <h4>Add the earnest money (EM)</h4>
+    <p>On the opportunity, open the <strong>Performance / Bank Guarantee</strong> tab.</p>
+    <ol>
+      <li>Choose <strong>Status</strong> (Pending / Submitted / Released).</li>
+      <li>Enter <strong>Amount</strong>, <strong>Submission Date</strong>, <strong>Valid Till</strong>, <strong>Submitted By (Entity)</strong>, <strong>Account Manager</strong>, and the bank/cheque reference in the remarks.</li>
+      <li>If the sheet says <em>Received</em>, also set the <strong>Release Date</strong>.</li>
+      <li>Save.</li>
+    </ol>
+    <div class="note bad"><strong>Known limitation (see testing report BUG-03, P0-1).</strong> One opportunity holds exactly one EM and one PG. A second EM on the same project <em>overwrites</em> the first with no warning, and marking an EM Released currently breaks the executive dashboard (HTTP 500). Until both are fixed: record extra EMs in Remarks, and do not set Release Date in production.</div>
+  </div></div>
+
+  <div class="step"><div class="n">4</div><div class="body">
+    <h4>Add the bank guarantee (PG)</h4>
+    <p>Same tab, PG block: <strong>PG Amount</strong>, <strong>Issuing Bank</strong>, <strong>Status</strong>, <strong>Submission Date</strong> (issue), <strong>Validity</strong> (Expiry − 1 day), <strong>Percentage</strong> (BG Amount ÷ Contract Value × 100), <strong>Bidder</strong>. Save.</p>
+    <p class="tag">Tip</p> The tenure in the sheet (“3 Years”) is easier to convert than to guess: Expiry = Issue + tenure. Write the contract value into the opportunity so percentage is meaningful.</p>
+  </div></div>
+
+  <div class="step"><div class="n">5</div><div class="body">
+    <h4>Prove it landed</h4>
+    <ol>
+      <li><strong>CRM → Opportunities</strong> — your row shows the amount, stage, probability and owner. Search by client.</li>
+      <li><strong>CRM → Dashboard</strong> — EM &amp; PG summary moves by exactly your amount (see section 6 for the arithmetic).</li>
+      <li><strong>Projects → Executive dashboard</strong> — “Earnest money held” and “Total BG value” include the record; the register row carries your project name.</li>
+      <li>Open the record again and compare field by field with the sheet.</li>
+    </ol>
+  </div></div>
+</section>
+
+<section id="s4">
+  <h2><span class="num">4</span>Worked sample — one complete record</h2>
+  <p>This is Sheet1 row 1 of <em>Sales Dashboard-1.xlsx</em>, exactly as it was entered and verified on 05 Dec 2026. Use it as a template for every other row.</p>
+
+  <div class="sample">
+    <h4>Sample: DEEP - NADRA · Cloud Native IT Infra</h4>
+    <table>
+      <tr><th style="width:30%">Workbook cell</th><th style="width:34%">Value in the sheet</th><th>Value entered in the CRM</th></tr>
+      <tr><td>Company Name</td><td>DEEP - NADRA</td><td>Party: <strong>DEEP - NADRA</strong> (Lead created from company name)</td></tr>
+      <tr><td>Opportunity</td><td>Cloud Native IT Infra</td><td>Project Name: <strong>Cloud Native IT Infra</strong></td></tr>
+      <tr><td>Region</td><td>North</td><td><code>[no field]</code> → Remarks: “Region: North”</td></tr>
+      <tr><td>Status</td><td>Pre-RFP Working</td><td>Sales Stage: <strong>Bid Preparation</strong> · Remarks: <code>[Excel status: Pre-RFP Working]</code></td></tr>
+      <tr><td>Estimated Value</td><td>USD-6 Million</td><td>Opportunity Amount: <strong>6000000</strong> · Currency: <strong>USD</strong></td></tr>
+      <tr><td>Owner</td><td>I: Jamal / E: Huawei / E: Isoftstone</td><td>Owner: Administrator (Jamal has no user) · Remarks: <code>[XL owner: I: Jamal / E: Huawei / E: Isoftstone]</code></td></tr>
+      <tr><td>Closing</td><td>Q4-26</td><td>Expected Closing: <strong>2026-12-31</strong></td></tr>
+      <tr><td>Bidder</td><td>AISNET</td><td>Bidder Name: <em>blank</em> (AISNET not in Company Bidder) · Remarks: “XL bidder: AISNET”</td></tr>
+      <tr><td>Partner / JV</td><td>AISNET</td><td><code>[no field]</code> → Remarks: “Partner: AISNET”</td></tr>
+      <tr><td>Comments</td><td>JV Documents shared with Huawei for the Review</td><td>Remarks: the same sentence, at the end</td></tr>
+      <tr><td>Probability</td><td>(not in sheet)</td><td>50% (placeholder — replace with the team’s judgement)</td></tr>
+    </table>
+    <p><strong>Record created:</strong> <code>CRM-OPP-2026-00019</code> · <strong>Opportunity From:</strong> Lead · <strong>Company:</strong> Netlogg Private Limited</p>
+    <p><strong>Guarantee entered against it (BG sheet row 1):</strong> External Unified Storage 400TB · Amount 4,303,747 · Issuing Bank JS BANK · Issued 2023-03-03 · Expires 2028-03-02 · Status Submitted · Beneficiary NADRA.</p>
+  </div>
+
+  <figure class="shot">
+    <img src="screenshots/opportunity-detail-00019.png" alt="CRM-OPP-2026-00019 detail page">
+    <figcaption>The finished record: CRM-OPP-2026-00019, USD 6,000,000, Bid Preparation, owner assigned, remarks carrying the workbook’s status, owner initials and comments.</figcaption>
+  </figure>
+
+  <h3>4.2 Second sample — an earnest money row (EM sheet row 1)</h3>
+  <table>
+    <tr><th style="width:26%">EM sheet column</th><th style="width:32%">Value</th><th>Entered on CRM-OPP-2026-00014</th></tr>
+    <tr><td>Company</td><td>HEC</td><td>Party: HEC</td></tr>
+    <tr><td>Project Name</td><td>Procurement of Services for Resource Provisioning for HEC Technical Domains</td><td>Project Name (matched to the Sheet1 row)</td></tr>
+    <tr><td>Submitted By (Entity)</td><td>AISNET</td><td>Kept in Remarks — the link value does not exist in the master</td></tr>
+    <tr><td>Account Manager</td><td>Jamal Abbasi</td><td>Administrator (no user account) + Remarks</td></tr>
+    <tr><td>EM Issue Date</td><td>12-Jan-26</td><td>Submission Date: 2026-01-12</td></tr>
+    <tr><td>EM Amount</td><td>5,000,000</td><td>EM Amount: 5,000,000 · Status: Pending</td></tr>
+    <tr><td>PO Issued by / Bank / Cheque</td><td>NLP · Meezan Bank · 0335.6519778</td><td>Remarks (no dedicated fields)</td></tr>
+    <tr><td>EM Validity</td><td>(blank)</td><td>Valid Till: blank — flagged as “undated” by the dashboard</td></tr>
+  </table>
+</section>
+
+<section id="s5">
+  <h2><span class="num">5</span>Bulk import — the honest version</h2>
+  <p><strong>CRM → Opportunities → Import</strong> accepts CSV/XLSX, shows a column-mapping screen, validates every row and offers an error report. The UX is good; the outcome today is not.</p>
+  <ol>
+    <li>Prepare the CSV with headers: <code>Project Name, Company Name, Sales Stage, Opportunity Owner, Opportunity Amount, Probability, Submission Date</code>.</li>
+    <li>Upload, set the date format (<code>YYYY-MM-DD</code>), map each column.</li>
+    <li>Preview — the summary reads “13 valid, 13 will be imported”.</li>
+    <li>Press Import.</li>
+  </ol>
+  <div class="note bad"><strong>What actually happens (verified 05 Dec 2026):</strong> “0 opportunities created · 13 failed — Row 1..13: <em>Opportunity From must be set first</em>.” The importer has no column for Opportunity From and never resolves or creates the party, while the preview does not run the same check. <strong>Do not promise a sheet import until this is fixed</strong> (testing report BUG-02 / fix plan P0-3). Use the form (section 3) or the documented API seeding script for now.</div>
+  <figure class="shot">
+    <img src="screenshots/opportunities-after-import.png" alt="Opportunities list">
+    <figcaption>Result after seeding the 13 rows: all clients and amounts present in the list — the data model is sound; the bulk path is the broken part.</figcaption>
+  </figure>
+</section>
+
+<section id="s6">
+  <h2><span class="num">6</span>Verify the dashboards — the numbers that must match</h2>
+  <p>Do this after every batch. Write the “before” figure down first; the delta must equal what you entered, to the rupee.</p>
+
+  <h3>6.1 CRM dashboard <span class="path">/crm/reports</span></h3>
+  <table>
+    <tr><th>Card</th><th>What it counts</th><th>Check</th></tr>
+    <tr><td>Records / In play / Won</td><td>Leads + opportunities in the date window (01 Jan → today)</td><td>Count rises by the number of opportunities you created</td></tr>
+    <tr><td>Pipeline value</td><td>Open deals, PKR and USD shown separately</td><td>USD 6M + USD 10M entered → USD total rises by 16,000,000</td></tr>
+    <tr><td>EM &amp; PG summary</td><td>All EM and all PG, including released</td><td>EM rose from 14.62M to 34.74M when 20.117M of EM was added — exact</td></tr>
+    <tr><td>Status mix / owners</td><td>Opportunity status and owner distribution</td><td>New records show under their owner; blank owners collect under Administrator</td></tr>
+  </table>
+  <figure class="shot"><img src="screenshots/crm-dashboard-after.png" alt="CRM dashboard"><figcaption>CRM dashboard after the run: 47 records · EM 34.74M · PG 212.63M. The WON VALUE card is mislabelled (USD for a PKR contract) — see BUG-07.</figcaption></figure>
+
+  <h3>6.2 Executive dashboard <span class="path">/projects/executive</span></h3>
+  <table>
+    <tr><th>Card</th><th>Expected after the sample run</th><th>Verdict</th></tr>
+    <tr><td>Total BG value</td><td>96,901,368 + 96,901,368 + 4,303,747 + 255,756 = <strong>198,362,239</strong> (held only)</td><td>Matched exactly · 4 guarantees</td></tr>
+    <tr><td>Earnest money held</td><td>14,620,000 baseline + 20,117,000 new = <strong>34,737,000</strong> · 9 open</td><td>Matched exactly</td></tr>
+    <tr><td>Active / Expiring / Expired</td><td>Should reflect issue/expiry dates</td><td>All zero — every guarantee reads “undated” (BUG-05)</td></tr>
+    <tr><td>EM received back</td><td>Should show the released amount</td><td>Page crashes when anything is released (BUG-01)</td></tr>
+  </table>
+  <div class="note bad"><strong>Before you demo this page:</strong> confirm no EM has a Release Date. One released row returns HTTP 500 for the whole dashboard.</div>
+
+  <h3>6.3 The other modules</h3>
+  <table>
+    <tr><th>Module</th><th>What it shows today</th><th>What to expect</th></tr>
+    <tr><td>Sales <span class="path">/sales</span></td><td>0 quotations, 0 orders, 0 invoices</td><td>Won opportunities do not create sales documents — the workspace cannot reflect CRM wins yet (BUG-14).</td></tr>
+    <tr><td>Purchasing <span class="path">/purchasing</span></td><td>Empty invoice list, “Page 0 of 0”</td><td>Empty is correct; the paging label is a cosmetic bug (BUG-17).</td></tr>
+    <tr><td>Employees / Payroll</td><td>No employees, no claims</td><td>Expense entry is blocked until expense types have default accounts (BUG-04/P0-4).</td></tr>
+  </table>
+</section>
+
+<section id="s7">
+  <h2><span class="num">7</span>Troubleshooting — the errors you will actually hit</h2>
+  <table>
+    <tr><th style="width:42%">Message</th><th style="width:26%">Cause</th><th>What to do</th></tr>
+    <tr><td><code>Opportunity From must be set first</code></td><td>The record has no party type (Customer/Lead) — the import never sets it</td><td>Enter through the form; in import, this is a product defect, not your CSV</td></tr>
+    <tr><td><code>not a valid Opportunity Owner</code></td><td>Owner must be a user e-mail; the sheet has names</td><td>Pick a real user; keep the name in Remarks</td></tr>
+    <tr><td><code>Could not find Bidder Name: AISNET</code></td><td>Company Bidder master has no such record</td><td>Create the bidder first, or leave it blank and record it in Remarks</td></tr>
+    <tr><td><code>Could not find Submitted By (Entity): AIS</code></td><td>Entity master is empty for that name</td><td>Create the entity or leave the field blank</td></tr>
+    <tr><td><code>'Pre-RFP' is a Lead stage and cannot be used on an Opportunity</code></td><td>Workbook status used as a stage</td><td>Choose Bid Preparation / RFP Issued / Negotiation and keep the exact wording in Remarks</td></tr>
+    <tr><td><code>CharacterLengthExceededError … Project Name</code></td><td>Project name longer than 140 characters</td><td>Shorten to ≤140 and keep the full title in Remarks</td></tr>
+    <tr><td><code>MandatoryError: [Lead] custom_project_name</code></td><td>Lead form requires a project name</td><td>Type the project or the client name into Project Name on the lead</td></tr>
+    <tr><td>Executive page: <em>“Could not load the executive summary: ERPNext request failed (500)”</em></td><td>An EM has a Release Date / Released status</td><td>Clear the release date to restore the page and report it — this is a code defect</td></tr>
+    <tr><td>Guarantee shows ISSUE/EXPIRY “—”</td><td>Dates exist but are dropped by the register</td><td>Known defect; quote the dates from the record, not from the register</td></tr>
+    <tr><td><code>Set the default account for the Expense Claim Type Travel</code></td><td>HRMS not configured</td><td>Ask accounts to set the default expense account, then retry</td></tr>
+  </table>
+</section>
+
+<section id="s8">
+  <h2><span class="num">8</span>Release checklist (print this page)</h2>
+  <table>
+    <tr><th style="width:6%">✔</th><th>Check</th><th style="width:26%">Evidence to keep</th></tr>
+    <tr><td>☐</td><td>Client exists exactly once (search before creating)</td><td>Lead/customer screenshot</td></tr>
+    <tr><td>☐</td><td>Opportunity created with amount + currency matching the sheet</td><td>Record ID + amount</td></tr>
+    <tr><td>☐</td><td>Excel status, owner initials, region, partner and comments preserved in Remarks</td><td>Remarks text</td></tr>
+    <tr><td>☐</td><td>EM and PG entered with issue/expiry dates</td><td>Guarantee tab</td></tr>
+    <tr><td>☐</td><td>CRM dashboard EM/PG delta equals what you entered</td><td>Before/after figures</td></tr>
+    <tr><td>☐</td><td>Executive dashboard loads (no 500) and lists the guarantee</td><td>Page screenshot</td></tr>
+    <tr><td>☐</td><td>No duplicate party or opportunity introduced</td><td>Search results</td></tr>
+    <tr><td>☐</td><td>Any defect met is logged with record ID + message</td><td>Link to testing report</td></tr>
+  </table>
+  <div class="note ok"><strong>Sign-off:</strong> batch date ____________ · rows entered ______ · EM total ______ · PG total ______ · entered by ____________ · verified by ____________</div>
+</section>
+
+</main>
+<footer>
+  Flowire CRM user guide · written from the 05 Dec 2026 test run · companion documents: <em>testing-report.html</em> and <em>improvements-and-fixes.html</em>. Field names match the live UI; workbook columns are quoted exactly as they appear in Sales Dashboard-1.xlsx.
+</footer>
+</body>
+</html>

@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowire CRM — Excel to Dashboard Testing Report (05 Dec 2026)</title>
+<style>
+  :root{
+    --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f6f8fb; --card:#ffffff;
+    --brand:#0b5cab; --brand-2:#0c7a5e; --crit:#b42318; --high:#c2410c; --med:#a16207; --low:#0369a1; --pass:#0c7a5e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  header{background:linear-gradient(135deg,#0b2545,#0b5cab 55%,#0c7a5e);color:#fff;padding:38px 28px 30px}
+  header .wrap{max-width:1180px;margin:0 auto}
+  header .eyebrow{letter-spacing:.14em;text-transform:uppercase;font-size:11px;opacity:.85}
+  header h1{margin:8px 0 6px;font-size:30px;line-height:1.2}
+  header p{margin:0;opacity:.92;max-width:820px}
+  header .meta{margin-top:18px;display:flex;flex-wrap:wrap;gap:10px}
+  header .meta span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:5px 10px;border-radius:999px;font-size:12px}
+  main{max-width:1180px;margin:0 auto;padding:26px 20px 80px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:20px}
+  h2{margin:0 0 12px;font-size:20px;letter-spacing:-.01em}
+  h3{margin:22px 0 8px;font-size:16px}
+  h2 .num{display:inline-flex;width:26px;height:26px;border-radius:8px;background:#eaf2fb;color:var(--brand);align-items:center;justify-content:center;font-size:13px;margin-right:10px;font-weight:700}
+  p{margin:8px 0}
+  small,.muted{color:var(--muted)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f8fafc;color:#334155;font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
+  tr:last-child td{border-bottom:none}
+  code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:1px 5px;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+  .chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#f8fafc}
+  .chip.crit{background:#fef3f2;border-color:#fecdc9;color:var(--crit)}
+  .chip.high{background:#fff7ed;border-color:#fed7aa;color:var(--high)}
+  .chip.med{background:#fefce8;border-color:#fef08a;color:var(--med)}
+  .chip.low{background:#eff6ff;border-color:#bfdbfe;color:var(--low)}
+  .chip.pass{background:#ecfdf5;border-color:#a7f3d0;color:var(--pass)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:10px 0}
+  .kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fbfdff}
+  .kpi .v{font-size:24px;font-weight:700;letter-spacing:-.02em}
+  .kpi .l{font-size:12.5px;color:var(--muted)}
+  .callout{border-left:4px solid var(--brand);background:#f1f7fd;padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.warn{border-left-color:var(--high);background:#fff8f2}
+  .callout.danger{border-left-color:var(--crit);background:#fff5f4}
+  .callout.ok{border-left-color:var(--pass);background:#f2fbf7}
+  .shot{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:12px 0;background:#fff}
+  .shot img{display:block;width:100%;height:auto}
+  .shot figcaption{padding:8px 12px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);background:#fcfdff}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:860px){.two{grid-template-columns:1fr}}
+  footer{max-width:1180px;margin:0 auto;padding:0 20px 60px;color:var(--muted);font-size:12.5px}
+  .st-pass{color:var(--pass);font-weight:600}
+  .st-fail{color:var(--crit);font-weight:600}
+  .st-block{color:var(--med);font-weight:600}
+  .st-part{color:var(--high);font-weight:600}
+  ul.tight{margin:8px 0 8px 20px;padding:0}
+  ul.tight li{margin:5px 0}
+  @media print{body{background:#fff}section{break-inside:avoid;border-color:#cbd5e1}header{background:#0b2545 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">End-to-end test report · Flowire CRM</div>
+    <h1>Sales Dashboard-1.xlsx → CRM front end: data-entry, accuracy and dashboard validation</h1>
+    <p>Browser-based end-to-end test of the CRM at <strong>http://4.193.107.21:8084</strong> (verp.netlogg.com:8084): Sheet1 (13 opportunities), the EM sheet (8 earnest-money rows) and the BG sheet (17 guarantee rows) were entered, then every dashboard, the sales module, the purchasing module and the employee-expense chain were verified against the workbook.</p>
+    <div class="meta">
+      <span>Test date: 05 Dec 2026</span>
+      <span>Environment: production-like VM · ERPNext backend + Next.js front end</span>
+      <span>User: Administrator</span>
+      <span>Source file: Sales Dashboard-1.xlsx</span>
+      <span>Result: <strong>4 critical / 6 high</strong></span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- 1 -->
+<section>
+  <h2><span class="num">1</span>Executive summary</h2>
+  <div class="grid">
+    <div class="kpi"><div class="v">13 / 13</div><div class="l">Sheet1 rows stored (after the Import path failed and records were seeded through the app's own API)</div></div>
+    <div class="kpi"><div class="v">7 / 8</div><div class="l">EM rows stored — 1 of 2 identical-project rows was silently overwritten</div></div>
+    <div class="kpi"><div class="v">5 / 17</div><div class="l">BG rows stored — the model allows only one PG per opportunity</div></div>
+    <div class="kpi"><div class="v">0</div><div class="l">Employee expense claims testable — HRMS is not configured</div></div>
+  </div>
+
+  <div class="callout danger">
+    <strong>Critical 1 — the executive dashboard breaks as soon as an EM is returned.</strong>
+    With one earnest-money deposit marked <em>received/Released</em>, <code>GET flowire.flowire.executive_dashboard.get_executive_dashboard</code> returns <strong>HTTP 500</strong> and the whole page shows “Could not load the executive summary: ERPNext request failed (500)”. Root cause: <code>_guarantee_summary()</code> reads <code>item["bucket"]</code> on the <em>released</em> list, whose items never get a <code>bucket</code> key (executive_dashboard.py:461 vs :410).
+  </div>
+  <div class="callout danger">
+    <strong>Critical 2 — the built-in Excel/CSV import is unusable for opportunities.</strong>
+    The preview validated <strong>13 of 13</strong> rows; pressing Import created <strong>0</strong> and failed every row with “Opportunity From must be set first”. The importer has no column for <em>Opportunity From</em> and never creates or resolves the party, and the preview does not run the same validation as the save.
+  </div>
+  <div class="callout danger">
+    <strong>Critical 3 — only one EM and one PG can exist per opportunity.</strong>
+    Guarantees are columns on <code>Opportunity</code>, not documents. The workbook’s second 12,000,000 EM on the same DGIP project overwrote the first, and the second HEC bank guarantee (96,901,368) overwrote the first (123,000,000): <strong>135,000,000 of guarantee value cannot be represented</strong>. The separate <code>Guarantee</code> doctype that could hold many per project is empty and is not read by either dashboard.
+  </div>
+  <div class="callout danger">
+    <strong>Critical 4 — employee expenses cannot be entered at all.</strong>
+    There are <strong>0 Employees</strong> and <strong>0 Expense Claims</strong>. Creating a claim fails server-side: <em>“Set the default account for the Expense Claim Type Travel”</em>. Until expense types have default accounts, no employee expense can reach any dashboard.
+  </div>
+
+  <p class="muted">Everything else is in sections 5–7: the full defect register with evidence, the data-reconciliation arithmetic, and the improvement backlog. No code was changed in this cycle — the reports are the deliverable.</p>
+</section>
+
+<!-- 2 -->
+<section>
+  <h2><span class="num">2</span>Scope, environment and method</h2>
+  <table>
+    <tr><th style="width:24%">Item</th><th>Detail</th></tr>
+    <tr><td>Application under test</td><td>FloWireCRM front end <code>http://4.193.107.21:8084</code> (resolves to <code>verp.netlogg.com:8084</code>), ERPNext backend proxied at <code>/api/frappe/*</code></td></tr>
+    <tr><td>Modules exercised</td><td>CRM Dashboard, Opportunities (list / detail / import / new), Leads, Executive dashboard (/projects/executive), Sales (/sales), Purchasing (/purchasing), Employees &amp; Payroll, Settings</td></tr>
+    <tr><td>Test data</td><td><em>Sales Dashboard-1.xlsx</em>: Sheet1 = 13 sales-pipeline rows; Sheet2 = 24 funnel rows; EM sheet = 8 earnest-money rows (total 34,617,000); BG sheet = 17 guarantee rows (TOTAL BG cell shows 2,896,578 while the column sums to ~400,815,470)</td></tr>
+    <tr><td>Method</td><td>Real Chromium session against the live app. UI forms exercised directly (import dialog, opportunity form, register views). Bulk rows were seeded through the same REST resources the UI itself calls (<code>/api/frappe/api/resource/Opportunity</code>, <code>Lead</code>, <code>Project</code>, <code>Expense Claim</code>) because the UI import path is broken (BUG-02) — every number below was then re-read from the rendered dashboards.</td></tr>
+    <tr><td>Baseline captured</td><td>Before seeding: 6 opportunities, EM held 14,620,000 (3), PG 0, 0 employees, 0 expense claims, 0 projects.</td></tr>
+    <tr><td>Out of scope</td><td>Sheet2 funnel rows (24) were read and reconciled on paper only; no code changes were made.</td></tr>
+  </table>
+</section>
+
+<!-- 3 -->
+<section>
+  <h2><span class="num">3</span>What was entered, and where it landed</h2>
+
+  <h3>3.1 Sheet1 — 13 opportunities</h3>
+  <table>
+    <tr><th>#</th><th>Company (Excel)</th><th>Opportunity</th><th>Amount</th><th>Stage stored</th><th>Record</th></tr>
+    <tr><td>1</td><td>DEEP - NADRA</td><td>Cloud Native IT Infra</td><td>USD 6,000,000</td><td>Bid Preparation</td><td>CRM-OPP-2026-00019</td></tr>
+    <tr><td>2</td><td>DEEP - MoITT</td><td>Market Outreach for National Open Data Ecosystem</td><td>—</td><td>Bid Preparation</td><td>CRM-OPP-2026-00009 (updated)</td></tr>
+    <tr><td>3</td><td>PMD</td><td>Dashboad+HPC</td><td>USD 10,000,000</td><td>Bid Preparation</td><td>CRM-OPP-2026-00005 (updated)</td></tr>
+    <tr><td>4</td><td>Survey of Pakistan-(SOP)</td><td>Directorate 8 Data Center</td><td>—</td><td>Bid Preparation</td><td>CRM-OPP-2026-00020</td></tr>
+    <tr><td>5</td><td>HEC</td><td>Cloud SLA</td><td>—</td><td>Bid Preparation</td><td>CRM-OPP-2026-00010</td></tr>
+    <tr><td>6</td><td>DEEP - BOI</td><td>Designing and Developing the Pakistan Regulatory Registry (PRR)…</td><td>—</td><td>Bid Preparation</td><td>CRM-OPP-2026-00015</td></tr>
+    <tr><td>7</td><td>DEEP - MoITT</td><td>Provision of Services … Sovereign National AI Infrastructure (NAIIH)</td><td>—</td><td>Bid Preparation</td><td>CRM-OPP-2026-00012</td></tr>
+    <tr><td>8</td><td>DEEP - MOITT - NITB</td><td>National Unified Digital Government and Public Services Delivery Platform</td><td>—</td><td>Bid Submitted</td><td>CRM-OPP-2026-00016</td></tr>
+    <tr><td>9</td><td>IGNITS</td><td><em>blank in Excel</em> → “IGNITS (opportunity name blank in Excel)”</td><td>—</td><td>Bid Preparation</td><td>CRM-OPP-2026-00017</td></tr>
+    <tr><td>10</td><td>NODE</td><td><em>blank in Excel</em> → “NODE (opportunity name blank in Excel)”</td><td>—</td><td>Bid Preparation</td><td>CRM-OPP-2026-00018</td></tr>
+    <tr><td>11</td><td>FBR</td><td>Information System</td><td>—</td><td>Bid Preparation</td><td>CRM-OPP-2026-00021</td></tr>
+    <tr><td>12</td><td>HEC</td><td>Cloud SLA (LOI received)</td><td>—</td><td>Negotiation</td><td>CRM-OPP-2026-00013</td></tr>
+    <tr><td>13</td><td>HEC</td><td>Procurement of Services for Resource Provisioning for HEC Technical Domains</td><td>—</td><td>Customer Evaluation / Follow-up</td><td>CRM-OPP-2026-00014</td></tr>
+  </table>
+  <p class="muted">The Excel <em>Status</em> column (Pre-RFP Working, LOI received, Submitted, Tender to be Published Soon) is not a valid Opportunity stage — “Pre-RFP” and “RFP Expected” are lead-only. The exact Excel wording was preserved verbatim in <code>Remarks</code> as <code>[Excel status: …]</code>; the nearest valid opportunity stage was stored.</p>
+
+  <figure class="shot">
+    <img src="screenshots/opportunities-after-import.png" alt="Opportunities list after seeding">
+    <figcaption>Opportunities list after seeding — all 13 Sheet1 rows plus the rows created from the EM/BG sheets, with the Excel amounts (USD 6,000,000 / USD 10,000,000) visible.</figcaption>
+  </figure>
+
+  <figure class="shot">
+    <img src="screenshots/opportunity-detail-00019.png" alt="Opportunity detail CRM-OPP-2026-00019">
+    <figcaption>CRM-OPP-2026-00019 (DEEP - NADRA · Cloud Native IT Infra) — the full sample record used in the user guide.</figcaption>
+  </figure>
+
+  <h3>3.2 EM sheet — 8 rows</h3>
+  <table>
+    <tr><th>Excel row</th><th>Customer / Project</th><th>Amount</th><th>Stored on</th><th>Result</th></tr>
+    <tr><td>1</td><td>HEC · Procurement of Services for Resource Provisioning</td><td>5,000,000</td><td>CRM-OPP-2026-00014</td><td class="st-pass">Stored (Pending)</td></tr>
+    <tr><td>2</td><td>DGDP · 1X SPARE IMAGE INTENSIFIER TUBE</td><td>1,000,000</td><td>CRM-OPP-2026-00022</td><td class="st-pass">Stored</td></tr>
+    <tr><td>3</td><td>DGIP · Upgradation of Biometric Identification systems</td><td>12,000,000</td><td>CRM-OPP-2026-00023</td><td class="st-fail">Overwritten by row 4 — one EM per opportunity</td></tr>
+    <tr><td>4</td><td>DGIP · same project, Netcomm / Allied Bank</td><td>12,000,000</td><td>CRM-OPP-2026-00023</td><td class="st-fail">Replaced row 3 on the same field</td></tr>
+    <tr><td>5</td><td>NITB · Design, Development and Support of Sovereign Agentic AI</td><td>2,500,000</td><td>CRM-OPP-2026-00007</td><td class="st-pass">Stored (Pending)</td></tr>
+    <tr><td>6</td><td>DEPO · Development of IT Software, Operations and Maintenance</td><td>1,000,000</td><td>CRM-OPP-2026-00024</td><td class="st-pass">Stored</td></tr>
+    <tr><td>7</td><td>DGIP · Renewal of Netbackup Solution &amp; Support</td><td>837,000</td><td>CRM-OPP-2026-00025</td><td class="st-pass">Stored (Pending)</td></tr>
+    <tr><td>8</td><td>DGIP · Renewal of Oracle (EE) License Support</td><td>280,000</td><td>CRM-OPP-2026-00026</td><td class="st-pass">Stored</td></tr>
+  </table>
+  <p class="muted">The Excel <em>Submitted By (Entity)</em> values (AISNET, NLP, AIS, Netcomm, DGIP, DGDP, DEPO) are Link fields in the app and do not exist in the master, so every write failed with <code>LinkValidationError: Could not find Submitted By (Entity)</code> until the value was dropped and kept as text in Remarks.</p>
+
+  <h3>3.3 BG sheet — 5 of 17 rows entered (representative)</h3>
+  <table>
+    <tr><th>Excel row</th><th>Customer · Project</th><th>BG amount</th><th>Stored</th><th>Result</th></tr>
+    <tr><td>4</td><td>HEC · Supply and installation of data center network components</td><td>123,000,000</td><td>CRM-OPP-2026-00014</td><td class="st-fail">Overwritten by the next HEC guarantee (96,901,368)</td></tr>
+    <tr><td>5</td><td>HEC · Procurement of Software and Services for Cloud and HPC</td><td>96,901,368</td><td>CRM-OPP-2026-00027</td><td class="st-pass">Stored</td></tr>
+    <tr><td>8</td><td>SOP · Upgradation of Data Center Storage</td><td>2,270,066</td><td>CRM-OPP-2026-00020</td><td class="st-pass">Stored, marked Released (Excel: received)</td></tr>
+    <tr><td>1</td><td>NADRA · External Unified Storage 400TB</td><td>4,303,747</td><td>CRM-OPP-2026-00019</td><td class="st-pass">Stored — but displayed in USD (opportunity currency)</td></tr>
+    <tr><td>3</td><td>PSW · Cloud based antivirus solution</td><td>255,756</td><td>CRM-OPP-2026-00028</td><td class="st-pass">Stored</td></tr>
+  </table>
+  <p class="muted">The remaining 12 BG lines cannot be stored: HEC holds 8 active guarantees in the workbook and the app allows one PG per opportunity. Creating 12 artificial opportunities to hold them would corrupt the pipeline, so the test stopped at 5 representative lines and the limitation is logged as BUG-03.</p>
+</section>
+
+<!-- 4 -->
+<section>
+  <h2><span class="num">4</span>Dashboard accuracy — the arithmetic that reconciles</h2>
+
+  <h3>4.1 EM &amp; PG summary (CRM dashboard, /crm/reports)</h3>
+  <table>
+    <tr><th>Figure</th><th>Expected</th><th>Shown</th><th>Verdict</th></tr>
+    <tr><td>EM total</td><td>14,620,000 (baseline) + 20,117,000 (new rows that survived) = <strong>34,737,000</strong></td><td>34.74M · 9 records</td><td class="st-pass">Exact</td></tr>
+    <tr><td>EM rows entered but lost</td><td>12,000,000 (Excel row 4 overwrote row 3)</td><td>Not counted anywhere</td><td class="st-fail">Data loss</td></tr>
+    <tr><td>PG total</td><td>96,901,368 + 96,901,368 + 4,303,747 + 255,756 = 198,362,239 <em>held</em>, + 2,270,066 released + 12,000,000 legacy released</td><td>212.63M on this page; 198,362,239 on the executive page</td><td class="st-part">Both reconcile, but the two pages define “PG” differently (see BUG-08)</td></tr>
+    <tr><td>Excel EM total (8 rows)</td><td>34,617,000 = 32,337,000 pending + 2,280,000 released</td><td>Only 22,617,000 of the workbook’s rows are representable</td><td class="st-part">35% of the workbook’s EM cannot be stored</td></tr>
+  </table>
+
+  <figure class="shot">
+    <img src="screenshots/crm-dashboard-after.png" alt="CRM dashboard after seeding">
+    <figcaption>CRM dashboard after seeding: 47 records, pipeline PKR 252.5M / USD 86M, EM &amp; PG summary EM 34.74M · PG 212.63M. Note the WON VALUE card reading “USD 50,000,000” for a PKR 50M contract (BUG-07).</figcaption>
+  </figure>
+
+  <h3>4.2 Executive dashboard (/projects/executive)</h3>
+  <div class="two">
+    <div>
+      <p><strong>With three EM rows marked received (Excel says 2,280,000 was returned) the whole page 500s:</strong></p>
+      <figure class="shot"><img src="screenshots/exec-dashboard-error.png" alt="Executive dashboard 500"><figcaption>“Could not load the executive summary: ERPNext request failed (500)” — <code>KeyError: 'bucket'</code>.</figcaption></figure>
+    </div>
+    <div>
+      <p><strong>After reverting the three release flags</strong> (data only, so the dashboard is usable again) the page renders and reconciles:</p>
+      <figure class="shot"><img src="screenshots/exec-dashboard-after.png" alt="Executive dashboard after revert"><figcaption>EM held PKR 34,737,000 · 9 open; BG total 198,362,239 · 4 guarantees; ACTIVE / EXPIRING / EXPIRED all 0 because every guarantee is “undated” (BUG-05).</figcaption></figure>
+    </div>
+  </div>
+  <div class="callout warn">
+    <strong>The release path is untested and broken.</strong> Because marking an EM received crashes the dashboard, the workbook’s “received back” 2,280,000 can never be shown. Three EM records were reset to Pending after the screenshot so the page keeps loading; the underlying defect is unchanged.
+  </div>
+</section>
+
+<!-- 5 -->
+<section>
+  <h2><span class="num">5</span>Defect register</h2>
+  <div class="chips">
+    <span class="chip crit">4 Critical</span><span class="chip high">6 High</span><span class="chip med">5 Medium</span><span class="chip low">3 Low</span>
+  </div>
+  <table>
+    <tr><th style="width:9%">ID</th><th style="width:9%">Severity</th><th style="width:26%">Defect</th><th>Evidence and cause</th><th style="width:12%">Location</th></tr>
+
+    <tr><td>BUG-01</td><td><span class="chip crit">Critical</span></td>
+      <td>Executive dashboard returns HTTP 500 whenever any earnest money is marked received/released</td>
+      <td>Reproduced by setting 3 EMs to Released. Traceback: <code>executive_dashboard.py:461 KeyError: 'bucket'</code> in <code>_guarantee_summary → row("EM received back", em_released)</code>; released items are built at <code>:410</code> without a <code>bucket</code> key. UI shows “ERPNext request failed (500)”.</td>
+      <td>executive_dashboard.py:410, 461</td></tr>
+
+    <tr><td>BUG-02</td><td><span class="chip crit">Critical</span></td>
+      <td>Excel/CSV import validates rows it cannot import</td>
+      <td>Preview: “13 valid, 13 will be imported”. Import: “0 opportunities created · 13 failed — Row 1..13: <em>Opportunity From must be set first</em>”. No mapping target exists for Opportunity From, and the party is never created/resolved; the save path enforces a rule the preview never runs.</td>
+      <td>Import dialog + Opportunity save validation</td></tr>
+
+    <tr><td>BUG-03</td><td><span class="chip crit">Critical</span></td>
+      <td>Only one EM and one PG per opportunity — guarantees are columns, not records</td>
+      <td>EM rows 3 and 4 (both 12,000,000, same DGIP project) collapse to one value. BG 123,000,000 was overwritten by 96,901,368 on the same opportunity. The <code>Guarantee</code> doctype (designed for many per project) has <strong>0 records</strong> and is not read by either dashboard (GUARANTEE_FIELDS are all Opportunity columns).</td>
+      <td>executive_dashboard.py GUARANTEE_FIELDS; Opportunity custom fields</td></tr>
+
+    <tr><td>BUG-04</td><td><span class="chip crit">Critical</span></td>
+      <td>No employee expense can be created — HRMS not configured</td>
+      <td>0 Employees, 0 Expense Claims. Creating a claim with type Travel fails: <em>“Set the default account for the Expense Claim Type Travel”</em>. A test Employee (HR-EMP-00001) and Project (PROJ-0001) were created to reach that point.</td>
+      <td>Expense Claim Type master / HRMS setup</td></tr>
+
+    <tr><td>BUG-05</td><td><span class="chip high">High</span></td>
+      <td>Guarantee register drops issue and expiry dates — everything is “undated”</td>
+      <td>CRM-OPP-2026-00014 stores <code>custom_pg_submission_date=2025-03-25</code>, <code>custom_pg_validity=2028-06-24</code>, yet the register prints “—” for ISSUE and EXPIRY, all 4 guarantees land in <code>pg_undated</code> and ACTIVE / EXPIRING / EXPIRED are 0. <code>_date()</code> only accepts <code>str</code> (<code>_text(value)</code>), so the <code>datetime.date</code> objects returned by the SQL read are discarded.</td>
+      <td>executive_dashboard.py <code>_text/_date</code></td></tr>
+
+    <tr><td>BUG-06</td><td><span class="chip high">High</span></td>
+      <td>Bidder and Submitted-By (Entity) reject the workbook’s values</td>
+      <td><code>LinkValidationError: Could not find Bidder Name: AISNET</code> / <code>… NLP</code>; <code>Could not find Submitted By (Entity): AISNET / NLP / AIS / Netcomm</code>. <code>Company Bidder</code> holds only CoreXpert, NetComm, Netlogg, TSXerpts. These columns cannot be stored as free text and there is no “create on the fly” path.</td>
+      <td>Opportunity custom fields → Company Bidder / entity master</td></tr>
+
+    <tr><td>BUG-07</td><td><span class="chip high">High</span></td>
+      <td>Currency is mislabelled and guarantees inherit the opportunity currency</td>
+      <td>The Won contract (SOP, PKR 50,000,000) is displayed as <strong>“WON VALUE USD 50,000,000”</strong>. A PKR 4,303,747 bank guarantee on the USD-denominated NADRA opportunity is displayed in <strong>USD</strong>. Guarantees have no currency field of their own.</td>
+      <td>CRM dashboard KPI band; guarantee register currency</td></tr>
+
+    <tr><td>BUG-08</td><td><span class="chip high">High</span></td>
+      <td>Two dashboards report different PG totals with no label</td>
+      <td>CRM dashboard: PG 212.63M (includes released/legacy). Executive dashboard: BG total 198,362,239 (excludes released). Both are internally correct, but a user comparing screens sees a 14.3M difference with no “released” qualifier.</td>
+      <td>/crm/reports vs /projects/executive</td></tr>
+
+    <tr><td>BUG-09</td><td><span class="chip high">High</span></td>
+      <td>Leads cannot be created without <code>custom_project_name</code></td>
+      <td><code>MandatoryError: [Lead, CRM-LEAD-2026-00015]: custom_project_name</code> when creating a lead from the API; the field is a hard requirement, so any integration that creates a party for an opportunity fails unless it invents a project name.</td>
+      <td>Lead custom field <code>custom_project_name</code></td></tr>
+
+    <tr><td>BUG-10</td><td><span class="chip high">High</span></td>
+      <td>Long Excel project names are rejected</td>
+      <td>The NAIIH title (≈190 characters) throws <code>CharacterLengthExceededError</code> on <code>custom_project_name</code>. It had to be truncated to 140 characters, with the full text moved to Remarks.</td>
+      <td>Opportunity.custom_project_name length</td></tr>
+
+    <tr><td>BUG-11</td><td><span class="chip med">Medium</span></td>
+      <td>Duplicate parties are not detected</td>
+      <td>“DEEP - NADRA” created a new party/lead while “Deep Nadra” already existed (CRM-OPP-2026-00006 vs new CRM-OPP-2026-00019); “Directorate 8 Data Center” duplicated “Directorate 8 Datacenter” (00004 vs 00020). No fuzzy duplicate check on company or project name in either form or import.</td>
+      <td>Lead/Opportunity create + import</td></tr>
+
+    <tr><td>BUG-12</td><td><span class="chip med">Medium</span></td>
+      <td>Opportunity status vocabulary does not cover the sales team’s own words</td>
+      <td>Excel statuses Pre-RFP Working / Tender to be Published Soon / LOI received are rejected: “'Pre-RFP' is a Lead stage and cannot be used on an Opportunity”. The real status can only live in Remarks.</td>
+      <td>Sales Stage master + stage_type rule</td></tr>
+
+    <tr><td>BUG-13</td><td><span class="chip med">Medium</span></td>
+      <td>Register shows the raw lead ID as “Beneficiary”</td>
+      <td>Rows print <code>CRM-LEAD-2026-00009</code> in the BENEFICIARY column and the customer name in a separate column — the beneficiary column carries no information a user can read.</td>
+      <td>guarantee register rendering</td></tr>
+
+    <tr><td>BUG-14</td><td><span class="chip med">Medium</span></td>
+      <td>Sales module is disconnected from CRM wins</td>
+      <td>/sales shows 0 quotations, 0 orders, 0 invoices, 0 receivables while a Won opportunity (SOP, 50M) exists. There is no “convert opportunity → quotation” action, so the Sales workspace can never reflect CRM results.</td>
+      <td>Sales workspace / Opportunity action set</td></tr>
+
+    <tr><td>BUG-15</td><td><span class="chip med">Medium</span></td>
+      <td>No Project records exist, so the executive portfolio and expense attribution are empty</td>
+      <td>Project list returned 0 rows; the executive dashboard’s projects table and “Employee expenses” strip have nothing to attribute. A validation project (PROJ-0001) was created to test the expense chain.</td>
+      <td>Project master</td></tr>
+
+    <tr><td>BUG-16</td><td><span class="chip low">Low</span></td>
+      <td>React hydration error on every page load</td>
+      <td><code>Uncaught Error: Minified React error #418</code> on /crm/reports, /sales, /opportunities, /projects/executive. Cosmetic today, but it masks real console errors during QA.</td>
+      <td>Next.js app shell</td></tr>
+
+    <tr><td>BUG-17</td><td><span class="chip low">Low</span></td>
+      <td>Empty purchasing list reports “Page 0 of 0”</td>
+      <td>/purchasing/invoices with no rows shows “0 to 0 of 0. Page 0 of 0” instead of an empty state with page 1.</td>
+      <td>Purchasing table</td></tr>
+
+    <tr><td>BUG-18</td><td><span class="chip low">Low</span></td>
+      <td>Workbook data-quality defects carried into any import</td>
+      <td>BG sheet: “TOTAL BG” = 2,896,578 while the amount column sums to ≈400,815,470, and “BG To Be Released” = <code>#VALUE!</code>. A sheet-level pre-import check would catch these before they reach the CRM.</td>
+      <td>Sales Dashboard-1.xlsx (BG sheet)</td></tr>
+  </table>
+</section>
+
+<!-- 6 -->
+<section>
+  <h2><span class="num">6</span>Test cases and verdicts</h2>
+  <table>
+    <tr><th style="width:8%">ID</th><th style="width:34%">Case</th><th>Expected</th><th>Actual</th><th style="width:9%">Verdict</th></tr>
+    <tr><td>TC-01</td><td>Open /crm/reports as Administrator</td><td>Dashboard loads with KPIs</td><td>Loaded; console shows React #418</td><td class="st-part">Pass with defect</td></tr>
+    <tr><td>TC-02</td><td>Import Sheet1 CSV via the Import dialog</td><td>13 opportunities created</td><td>Preview 13 valid → 0 created, 13 × “Opportunity From must be set first”</td><td class="st-fail">Fail</td></tr>
+    <tr><td>TC-03</td><td>Store all 13 Sheet1 rows</td><td>All rows present with correct amount/company</td><td>All present; USD amounts correct; long names truncated per BUG-10</td><td class="st-pass">Pass</td></tr>
+    <tr><td>TC-04</td><td>Owner field accepts Excel Account Manager</td><td>Owner = Jamal / Waqas / Adeel…</td><td>Rejected: “not a valid Opportunity Owner”; only user e-mails accepted</td><td class="st-fail">Fail</td></tr>
+    <tr><td>TC-05</td><td>Store 8 EM rows</td><td>8 records, 34,617,000 total</td><td>7 representable, 22,617,000 — row 4 overwrote row 3</td><td class="st-fail">Fail</td></tr>
+    <tr><td>TC-06</td><td>Store the BG sheet</td><td>17 guarantees</td><td>5 storable; 1 overwritten; 12 have no home</td><td class="st-fail">Fail</td></tr>
+    <tr><td>TC-07</td><td>EM total on CRM dashboard</td><td>Baseline 14.62M + 20.117M = 34.737M</td><td>34.74M · 9 records</td><td class="st-pass">Pass</td></tr>
+    <tr><td>TC-08</td><td>PG total on executive dashboard</td><td>96.90M + 96.90M + 4.30M + 0.26M</td><td>198,362,239 · 4</td><td class="st-pass">Pass</td></tr>
+    <tr><td>TC-09</td><td>Mark an EM received</td><td>“EM received back” increments; dashboard stays up</td><td>HTTP 500, whole page down</td><td class="st-fail">Fail</td></tr>
+    <tr><td>TC-10</td><td>Guarantee expiry buckets</td><td>Dates shown; expiring ≤ 30 days flagged</td><td>All dates “—”, everything “undated”</td><td class="st-fail">Fail</td></tr>
+    <tr><td>TC-11</td><td>Sales workspace</td><td>Reflects Won opportunity</td><td>All zeros; empty states render cleanly</td><td class="st-block">Blocked by design</td></tr>
+    <tr><td>TC-12</td><td>Purchasing workspace</td><td>Empty list, sane paging</td><td>Empty; “Page 0 of 0”</td><td class="st-part">Pass with defect</td></tr>
+    <tr><td>TC-13</td><td>Create an employee expense claim</td><td>Claim created, approved, visible as unpaid cost</td><td>Blocked: no default account on Expense Claim Type</td><td class="st-fail">Fail (setup)</td></tr>
+    <tr><td>TC-14</td><td>Duplicate detection on party creation</td><td>Warn when the client already exists</td><td>Silent duplicate (DEEP - NADRA / Deep Nadra)</td><td class="st-fail">Fail</td></tr>
+    <tr><td>TC-15</td><td>Currency correctness across KPIs</td><td>PKR figures labelled PKR</td><td>PKR 50M shown as USD 50,000,000</td><td class="st-fail">Fail</td></tr>
+  </table>
+</section>
+
+<!-- 7 -->
+<section>
+  <h2><span class="num">7</span>What this means for the business</h2>
+  <ul class="tight">
+    <li><strong>The CRM can hold the pipeline but not the guarantees.</strong> The workbook tracks 17 bank guarantees worth ≈400M; the app can hold at most one PG per opportunity, so the exposure figure the executive page shows (198M) is a fraction of reality.</li>
+    <li><strong>The executive dashboard is one data entry away from being down.</strong> A single “EM received” update — the most routine event in the guarantee lifecycle — takes the whole page offline until the fields are cleared.</li>
+    <li><strong>Bulk onboarding cannot use the product’s own import.</strong> Until BUG-02 is fixed, every new sheet has to be keyed record by record (or scripted), which is exactly how duplicates like “DEEP - NADRA”/“Deep Nadra” appear.</li>
+    <li><strong>Employee spend is invisible.</strong> With no employee master, no expense types configured and no projects, the “cost” half of the executive dashboard cannot be populated at all.</li>
+  </ul>
+  <div class="callout ok">
+    <strong>What did work.</strong> The opportunity list, filters and detail page are fast and consistent; the CRM dashboard’s ARITHMETIC is correct (EM and PG totals reconcile to the rupee); the import dialog’s column-mapping UX, validation highlighting and error-report download are well designed; empty states in Sales and Purchasing are honest rather than broken; both dashboards degrade gracefully once the data is valid.
+  </div>
+</section>
+
+</main>
+<footer>
+  Prepared for Muhammad Fahad · Flowire CRM QA cycle, 05 Dec 2026 · Data seeded into the test environment (records CRM-OPP-2026-00009…00028, HR-EMP-00001, PROJ-0001). No application code was modified in this cycle.
+</footer>
+</body>
+</html>

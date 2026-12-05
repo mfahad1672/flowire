@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowire CRM — QA deliverables (05 Dec 2026)</title>
+<style>
+  :root{--ink:#0f172a;--muted:#5b6b7f;--line:#e2e8f0;--bg:#f6f8fb;--brand:#0b5cab;--green:#0c7a5e;--red:#b42318;--amber:#b45309}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:linear-gradient(125deg,#0b2545,#0b5cab 60%,#0c7a5e);color:#fff;padding:40px 28px 34px}
+  header .wrap,main,footer{max-width:1040px;margin:0 auto}
+  header .eyebrow{letter-spacing:.15em;text-transform:uppercase;font-size:11px;opacity:.85}
+  header h1{margin:9px 0 8px;font-size:30px;line-height:1.2}
+  header p{margin:0;opacity:.93;max-width:760px}
+  header .meta{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+  header .meta span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);padding:5px 10px;border-radius:999px;font-size:12px}
+  main{padding:26px 20px 70px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+  a.card{display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px;transition:border-color .15s, box-shadow .15s}
+  a.card:hover{border-color:#b9cfe8;box-shadow:0 6px 18px rgba(15,23,42,.06)}
+  a.card h2{margin:0 0 6px;font-size:18px}
+  a.card p{margin:0;color:var(--muted);font-size:13.8px}
+  .kicker{display:inline-block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--brand);margin-bottom:8px;font-weight:700}
+  section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-top:18px}
+  h3{margin:0 0 10px;font-size:16px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{background:#f8fafc;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;color:#334155}
+  code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:1px 5px;font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .chip{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:#f8fafc;color:var(--muted);margin-right:6px}
+  .crit{background:#fef3f2;border-color:#fecdc9;color:var(--red)}
+  footer{color:var(--muted);font-size:12.5px;padding:0 20px 60px;max-width:1040px;margin:0 auto}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Flowire CRM · QA cycle deliverables</div>
+    <h1>Sales Dashboard-1.xlsx → CRM: guide, report, fix plan</h1>
+    <p>Three documents from one end-to-end run against the live CRM on 05 Dec 2026: how to enter the workbook, what the test proved (and broke), and what to fix first.</p>
+    <div class="meta"><span>Tested: http://4.193.107.21:8084</span><span>13 opportunities · 8 EM rows · 17 BG rows</span><span>4 critical defects</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="cards">
+    <a class="card" href="user-guide.html">
+      <div class="kicker">Deliverable 1</div>
+      <h2>End-to-end user guide</h2>
+      <p>Workbook → client → opportunity → EM/PG → dashboard verification, with two complete worked samples (DEEP - NADRA opportunity and the HEC earnest-money row), field mapping and a printable release checklist.</p>
+    </a>
+    <a class="card" href="testing-report.html">
+      <div class="kicker">Deliverable 2</div>
+      <h2>Testing report</h2>
+      <p>What was entered, what landed, the exact reconciliation arithmetic, 18 logged defects with evidence and file locations, 15 test-case verdicts, and screenshots from the live app.</p>
+    </a>
+    <a class="card" href="improvements-and-fixes.html">
+      <div class="kicker">Deliverable 3</div>
+      <h2>Improvements &amp; fixes</h2>
+      <p>Prioritised remediation plan (P0–P3) with root cause, the actual code change, effort, and an acceptance checklist. No code was changed in this cycle — nothing here is applied.</p>
+    </a>
+  </div>
+
+  <section>
+    <h3>The four critical findings, in one line each</h3>
+    <table>
+      <tr><th style="width:11%">ID</th><th>Finding</th></tr>
+      <tr><td><span class="chip crit">BUG-01</span></td><td>Marking an EM received returns HTTP 500 for the whole executive dashboard (<code>KeyError: 'bucket'</code>).</td></tr>
+      <tr><td><span class="chip crit">BUG-02</span></td><td>The Excel/CSV import previews 13 valid rows and creates 0 (“Opportunity From must be set first”).</td></tr>
+      <tr><td><span class="chip crit">BUG-03</span></td><td>Only one EM and one PG per opportunity — 135,000,000 of guarantee value cannot be represented.</td></tr>
+      <tr><td><span class="chip crit">BUG-04</span></td><td>No employee expense can be created: Expense Claim Types have no default account, no employees exist.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h3>Supporting artefacts in this folder</h3>
+    <table>
+      <tr><th style="width:34%">File</th><th>What it is</th></tr>
+      <tr><td><code>data/sheet1-opportunities.csv</code></td><td>The normalised Sheet1 extract used in the import test (13 rows, mapped columns).</td></tr>
+      <tr><td><code>screenshots/crm-dashboard-after.png</code></td><td>CRM dashboard after the run — EM 34.74M, PG 212.63M.</td></tr>
+      <tr><td><code>screenshots/exec-dashboard-after.png</code></td><td>Executive dashboard with the seeded guarantees.</td></tr>
+      <tr><td><code>screenshots/exec-dashboard-error.png</code></td><td>The 500 reproduced by one released EM.</td></tr>
+      <tr><td><code>screenshots/opportunities-after-import.png</code></td><td>Opportunity list with all 13 rows + amounts.</td></tr>
+      <tr><td><code>screenshots/opportunity-detail-00019.png</code></td><td>The complete worked sample record.</td></tr>
+    </table>
+  </section>
+</main>
+<footer>Prepared for Muhammad Fahad · Flowire CRM QA cycle, 05 Dec 2026 · open the HTML files directly in any browser; screenshots are relative to this folder.</footer>
+</body>
+</html>
