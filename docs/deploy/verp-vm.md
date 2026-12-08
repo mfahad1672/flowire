@@ -213,6 +213,81 @@ custom_won_approved_by  { hidden: 0, reqd: 0 }
 reverts the rule; to bring the field back in the form, untick *hidden* on
 `Custom Field Opportunity-custom_final_quotation` (values were never deleted).
 
+## Deploy record — 2026-12-08 14:45: flowire `ae784bf` (dashboard guarantee filters + project link)
+
+**Two frontends, one backend.** `:8084` → `127.0.0.1:3011`
+(`/root/nextjsverp/new-crm-frontend`, `BUILD_ID od0uDl8yVSJGmxxsSrYg_`) and `:8087` →
+`127.0.0.1:3012` (`/root/nextjserp/flowire-crm-frontend`, `BUILD_ID kJpc-AqepPYIkSu0KXAeY`,
+nginx `conf.d/crm-flowirerp-public-ip.conf`). Both `.env.local` point at
+`ERPNEXT_API_URL=http://4.193.107.21:8085` — same bench, same site — so **one bench deploy serves
+both ports**.
+
+**What shipped.** Three commits after `55e448d`: `ec889f3` and `4218021` (docs / QA artefacts only)
+and `ae784bf` *feat(dashboard): enhance guarantee filtering and project linking in executive
+dashboard* — `flowire/flowire/executive_dashboard.py` plus its test module. No doctype change and no
+patch, so **no `bench migrate`** ran: Python only, a service restart is the whole activation.
+
+```text
+backup verp          20261208_144414 (db + files, 8.6 MiB public)
+backup flowirerp     20261208_144417 (db + files, 3.0 MiB public)
+apps/flowire HEAD    55e448d -> ae784bf (git checkout --detach FETCH_HEAD, upstream shallow fetch)
+blob match           executive_dashboard.py 753a2d2 / test  d989abb (identical to the local commit)
+clear-cache          verp + flowirerp
+restart              systemctl restart frappe-bench-v16 -> active
+bench version        flowire 0.1.0 HEAD (ae784bf)
+```
+
+**The server was carrying a stale partial edit.** The working tree held an uncommitted 8-line change
+to `executive_dashboard.py` (`.bak-2026-12-08-0731` alongside it) — the `item["bucket"]` →
+`item.get("bucket")` guards, hand-applied. That change is a **subset of `ae784bf`**, so discarding it
+lost nothing; checked by comparing blob hashes before the checkout, not by assuming.
+
+**Behaviour verified against the deployed code** (real interpreter, synthetic rows, no writes):
+
+```text
+_link_project_ids        OPP-A -> PROJ-A, OPP-B -> PROJ-B, OPP-C -> None
+_guarantee_scope         no project filter -> None ; projects=PROJ-A -> {'OPP-A','OPP-B'}
+_apply_guarantee_filters customer C1 -> A,B ; bidder B2 -> B,C ; status released -> B
+                         dates 05-01..12-31 -> B,C ; opp scope {OPP-A} -> A ; C1 + {OPP-B} -> B
+```
+
+**End-to-end, logged in through both frontends** (temp `Projects Manager` user, deleted afterwards):
+
+```text
+                        :8084            :8087
+login (proxy)           200 Logged In   200 Logged In
+get_executive_dashboard 200              200
+guarantees_scoped       true             true
+project_rows / register 4 / 7            4 / 7
+```
+
+**Filters through the live API** (`:8084` proxy, real data):
+
+```text
+<no filter>               rows=4 reg=7 pg=3 em=4 released=1
+guarantee_status=undated  rows=4 reg=7 pg=3 em=4 released=0   (released carries bucket "released")
+guarantee_status=active   rows=4 reg=0 pg=0 em=0 released=0
+projects=PROJ-0001        rows=1 reg=0 pg=0 em=0 released=0   (scoped to that project's opportunity)
+customer=HEC              rows=0 reg=1 pg=1 em=0 released=0   (a guarantee answers a customer filter
+                                                               even with no project row)
+```
+
+`project_id` is `None` for all 7 live guarantees because none of their opportunities
+(`CRM-OPP-2026-00019` … `00028`) has a Project row yet — data, not code: the site's projects link to
+`CRM-OPP-2026-00004/00037/00038`.
+
+**Post-restart health.** `assets/erpnext/.../erpnext-web.bundle.QOVDTNUE.css` → 200 (so the
+`bench watch` hash rebuild did not leave the desk unstyled), 0 tracebacks in the unit's journal since
+the restart, `bench version` on `ae784bf`.
+
+**Rollback.** `git -C apps/flowire checkout 55e448d && sudo systemctl restart frappe-bench-v16`
+(no migration to undo).
+
+**Still open — not from this deploy.** Before the restart the journal shows two `417` responses for
+`GET /api/resource/Lead?fields=[...+"currency"]`: `Lead` has no `currency` field, so Frappe raises
+`DataError: Field not permitted in query: currency`. The CRM frontend asks for `currency` on Lead;
+the fix belongs in the frontend field list (`custom_currency_name` is the field that exists).
+
 ## Deploy record — 2026-12-04: flowire `af16d9a` (one-stage step back)
 
 **What shipped.** `feat/guarantee-document` up to `af16d9a` — *feat(crm): allow one-stage step back,
