@@ -528,3 +528,51 @@ guest request to `8086` with the same cookie jar → the jar's `sid` becomes `Gu
   ever write a cookie with the same name.
 - The site still runs on `bench serve` (werkzeug dev server). The reloader restarted 18× in a day and
   dropped in-flight requests (`502`). Moving to production gunicorn + supervisor is the durable fix.
+
+## Deploy 2026-12-08 — flowire `ae784bf` -> `30d90ae` (PO Attachment dropped from the gate)
+
+**Why.** Entering *Contract / PO Awarded* demanded `custom_po_attachment` ("PO Attachment") even
+though the field is not part of the working process; the field itself stays on the site, only the gate
+requirement is gone (`flowire/crm/stage_transitions.py`, one line removed).
+
+**Scope.** Python only (`flowire/crm/stage_transitions.py` + the deploy doc). No doctype, field,
+fixture or JS changed: **no `bench build`, no `bench migrate`**.
+
+```text
+cd ~/frappe-bench-v16
+B=/home/adminnoadmin/.local/bin/bench          # bench is pipx-installed; ./env/bin/bench does not exist
+$B --site verp.netlogg.ai backup --with-files          # 1.5 MiB db + 8.6 MiB files (20261208_174633)
+$B --site flowirerp.netlogg.ai backup --with-files     # 1.4 MiB db + 3.0 MiB files (20261208_174635)
+git -C apps/flowire fetch --depth 1 upstream feat/guarantee-document   # shallow -> FETCH_HEAD 30d90ae
+git -C apps/flowire checkout --detach FETCH_HEAD                       # HEAD ae784bf -> 30d90ae
+$B --site <site> clear-cache                                           # both sites
+sudo systemctl restart frappe-bench-v16                                # -> active
+```
+
+The untracked `flowire/flowire/executive_dashboard.py.bak-2026-12-08-0731` on the server was left in
+place (checkout does not touch untracked files).
+
+**Verification (all run on the VM, 2026-12-08).**
+
+```text
+bench version                     flowire 0.1.0 HEAD (30d90ae); systemd unit active
+grep custom_po_attachment         apps/flowire/.../stage_transitions.py -> 0 matches
+live module (bench console)       GATE_REQUIREMENTS["Opportunity"] = PO / Contract No., PO Date,
+                                    PO Value, Won Approved By   (HAS_PO_ATTACHMENT: False)
+Custom Field on site              Opportunity-custom_po_attachment still exists -> the removal is a
+                                    real behaviour change, not a no-op
+CRM login via :8084 proxy         POST /api/frappe/api/method/login (browser UA) -> 200 {"message":"Logged In"}
+CRM backend call via :8084        flowire.crm.pipeline_rules.get_pipeline_config?doctype=Opportunity -> 200
+desk page / assets (nginx :8085)  /login 200, /assets/frappe/dist/css/website.bundle.Q3OCLU5R.css 200
+browser                           http://4.193.107.21:8084 -> 301 -> verp.netlogg.com:8084, app shell
+                                    renders, 0 console errors
+```
+
+The temp login user (`tmpdeploy30d90ae@example.com`) and its session/session rows were deleted;
+`tabUser` 0, `tabSessions` 0.
+
+**Both sites.** `verp.netlogg.ai` and `flowirerp.netlogg.ai` share this checkout, so the rule is
+active on both; neither database was migrated (nothing schema-level changed).
+
+**Rollback.** `git -C apps/flowire checkout ae784bf && sudo systemctl restart frappe-bench-v16`
+(brings the PO Attachment gate requirement back; no data to undo).
