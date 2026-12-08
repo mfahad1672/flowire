@@ -359,9 +359,6 @@ def _guarantee_item(row: dict, kind: str, as_of: str) -> dict | None:
 		percentage = None
 		source = "legacy"
 
-	if _is_released(status, release):
-		return None
-
 	bucket, days = _bucket(expiry, as_of)
 
 	return {
@@ -371,6 +368,8 @@ def _guarantee_item(row: dict, kind: str, as_of: str) -> dict | None:
 		"beneficiary": row.get("party_name") or row.get("customer_name") or row.get("name"),
 		"customer": row.get("customer_name") or row.get("party_name"),
 		"project": _text(row.get("custom_project_name")),
+		# Filled by _link_project_ids: the free-text name above is not a join key.
+		"project_id": None,
 		"bidder": bidder,
 		"account_manager": manager,
 		"bank": bank,
@@ -382,6 +381,9 @@ def _guarantee_item(row: dict, kind: str, as_of: str) -> dict | None:
 		"status": status,
 		"days_to_expiry": days,
 		"bucket": bucket,
+		# Released guarantees are no longer held, so they stay out of the register but are
+		# still counted in the "already received back" summary row.
+		"released": _is_released(status, release),
 	}
 
 
@@ -404,17 +406,15 @@ def _guarantees(company: str, as_of: str) -> tuple[list[dict], list[dict]]:
 			if current <= 0 and legacy <= 0:
 				continue
 			item = _guarantee_item(row, kind, as_of)
-			if item:
-				held.append(item)
+			if not item:
+				continue
+			if item.pop("released"):
+				# A released guarantee can never be expiring or expired, and carrying its
+				# own bucket keeps every filter and summary row from having to guess.
+				item["bucket"] = "released"
+				released.append(item)
 			else:
-				released.append(
-					{
-						"opportunity": row.get("name"),
-						"type": kind,
-						"beneficiary": row.get("party_name") or row.get("customer_name"),
-						"amount": current or legacy,
-					}
-				)
+				held.append(item)
 
 	held.sort(
 		key=lambda item: (
@@ -436,10 +436,10 @@ def _guarantee_block(held: list[dict], released: list[dict]) -> dict:
 
 	return {
 		"pg_total": _totals(pg),
-		"pg_active": _totals([item for item in pg if item["bucket"] == "active"]),
-		"pg_expiring": _totals([item for item in pg if item["bucket"] == "expiring"]),
-		"pg_expired": _totals([item for item in pg if item["bucket"] == "expired"]),
-		"pg_undated": _totals([item for item in pg if item["bucket"] == "undated"]),
+		"pg_active": _totals([item for item in pg if item.get("bucket") == "active"]),
+		"pg_expiring": _totals([item for item in pg if item.get("bucket") == "expiring"]),
+		"pg_expired": _totals([item for item in pg if item.get("bucket") == "expired"]),
+		"pg_undated": _totals([item for item in pg if item.get("bucket") == "undated"]),
 		"em_total": _totals(em),
 		"em_released": _totals([item for item in released if item["type"] == "EM"]),
 		"horizon_days": HORIZON_DAYS,
@@ -458,8 +458,8 @@ def _guarantee_summary(held: list[dict], released: list[dict]) -> list[dict]:
 			"item": label,
 			"count": len(items),
 			"amount": sum(item["amount"] for item in items),
-			"expiring": sum(item["amount"] for item in items if item["bucket"] == "expiring"),
-			"expired": sum(item["amount"] for item in items if item["bucket"] == "expired"),
+			"expiring": sum(item["amount"] for item in items if item.get("bucket") == "expiring"),
+			"expired": sum(item["amount"] for item in items if item.get("bucket") == "expired"),
 		}
 
 	return [
@@ -642,18 +642,69 @@ def _apply_filters(rows: list[dict], filters: dict) -> list[dict]:
 	return result
 
 
-def _apply_guarantee_filters(items: list[dict], filters: dict) -> list[dict]:
+def _link_project_ids(items: list[dict], rows: list[dict]) -> None:
+	"""Give each guarantee the Project it belongs to, joined on the opportunity link.
+
+	The project name stored on an opportunity is whatever the user typed; it is not a join
+	key and two opportunities can share a name. The Project row keeps the canonical link in
+	``custom_opportunity``, so that is what the dashboard joins on.
+	"""
+	by_opportunity = {row["opportunity"]: row["project"] for row in rows if row.get("opportunity")}
+	for item in items:
+		item["project_id"] = by_opportunity.get(item.get("opportunity"))
+
+
+def _guarantee_scope(rows: list[dict], filters: dict) -> set[str] | None:
+	"""The opportunities the filtered project rows point at, or ``None`` when not narrowed.
+
+	A guarantee is recorded on its opportunity, and its free-text project name is not a
+	reliable join, so only a project-scoped dashboard claims a guarantee belongs to the
+	projects on screen. Customer, bidder, manager and date filters are answered from the
+	guarantee's own fields instead, so a guarantee on an opportunity that has no project
+	yet still answers a customer filter.
+	"""
+	selected = _as_list(filters.get("projects"))
+	status = (filters.get("project_status") or "").lower()
+	if not selected and status not in ("active", "completed"):
+		return None
+	return {row["opportunity"] for row in rows if row.get("opportunity")}
+
+
+def _apply_guarantee_filters(
+	items: list[dict],
+	filters: dict,
+	opportunities: set[str] | None = None,
+) -> list[dict]:
+	"""Narrow guarantees to the same scope as the project rows on the page."""
 	kind = (filters.get("guarantee_type") or "").upper()
 	state = (filters.get("guarantee_status") or "").lower()
 	manager = filters.get("account_manager")
+	customer = filters.get("customer")
+	bidder = filters.get("bidder")
+	start_date = filters.get("start_date")
+	end_date = filters.get("end_date")
 
-	return [
-		item
-		for item in items
-		if (kind not in ("PG", "EM") or item["type"] == kind)
-		and (not state or item["bucket"] == state)
-		and (not manager or item["account_manager"] == manager)
-	]
+	result = []
+	for item in items:
+		if kind in ("PG", "EM") and item["type"] != kind:
+			continue
+		if state and item.get("bucket") != state:
+			continue
+		if manager and item.get("account_manager") != manager:
+			continue
+		if customer and item.get("customer") != customer:
+			continue
+		if bidder and item.get("bidder") != bidder:
+			continue
+		if opportunities is not None and item.get("opportunity") not in opportunities:
+			continue
+		issue = item.get("issue_date")
+		if start_date and (not issue or issue < start_date):
+			continue
+		if end_date and (not issue or issue > end_date):
+			continue
+		result.append(item)
+	return result
 
 
 def _unique(values) -> list:
@@ -886,15 +937,20 @@ def get_executive_dashboard(
 		"guarantee_type": guarantee_type,
 		"guarantee_status": guarantee_status,
 		"account_manager": account_manager,
+		"start_date": str(getdate(start_date)) if start_date else None,
+		"end_date": str(getdate(end_date)) if end_date else None,
 	}
 
 	all_rows = _project_rows(company, start_date, end_date, as_of)
 	held_all, released_all = _guarantees(company, as_of)
 	_attach_guarantees(all_rows, held_all)
+	_link_project_ids(held_all, all_rows)
+	_link_project_ids(released_all, all_rows)
 
 	rows = _apply_filters(all_rows, filters)
-	held = _apply_guarantee_filters(held_all, filters)
-	released = [item for item in released_all if item["type"] == "EM"]
+	opportunities = _guarantee_scope(rows, filters)
+	held = _apply_guarantee_filters(held_all, filters, opportunities)
+	released = _apply_guarantee_filters(released_all, filters, opportunities)
 
 	guarantees = _guarantee_block(held, released)
 	overdue = _overdue_invoices(as_of)
@@ -990,6 +1046,9 @@ def get_executive_dashboard(
 		"guarantees": guarantees,
 		"guarantee_register": held,
 		"guarantee_summary": _guarantee_summary(held, released),
+		# The register, the block and the summary are all narrowed by the same filters, so a
+		# client may print them as the selected scope instead of re-filtering defensively.
+		"guarantees_scoped": True,
 		"active_vs_completed": _build_measures(active, completed),
 		"needs_attention": _needs_attention(guarantees, held, overdue, rows),
 		"project_rows": rows,
