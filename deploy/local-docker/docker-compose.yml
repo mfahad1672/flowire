@@ -1,0 +1,215 @@
+# ---------------------------------------------------------------------------
+#  Flowire EXACT local bench  —  a SECOND, independent Frappe stack.
+#
+#  Pins deploy/versions.lock exactly:
+#     frappe 16.56.0 · erpnext 16.55.0 · crm 1.92.0 · hrms 16.53.2 · flowire 0.1.0
+#  and installs ALL FIVE on site ${SITE_NAME}. flowire is copied from the local
+#  working tree in ${FLOWIRE_SRC_DIR}.
+#
+#  Isolated from the other local stacks: own project name, volumes, containers
+#  and ports (${FRAPPE_PORT:-3011} / ${SOCKETIO_PORT:-9001}).
+#
+#     docker compose up -d --build        # first run: clone + pin + install (long)
+#     docker compose logs -f frappe       # watch setup
+#     docker compose down                 # stop (keep data)
+#     docker compose down -v              # stop and WIPE
+# ---------------------------------------------------------------------------
+name: flowire-exact
+
+services:
+  db:
+    image: mariadb:11.8
+    container_name: flowire-exact-db
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required (.env)}
+      MARIADB_ROOT_HOST: "%"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    networks:
+      - exact-net
+
+  redis-cache:
+    image: redis:7-alpine
+    container_name: flowire-exact-redis-cache
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - exact-net
+
+  redis-queue:
+    image: redis:7-alpine
+    container_name: flowire-exact-redis-queue
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-queue-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - exact-net
+
+  # The only service that runs setup (init / pin / install / build).
+  frappe:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: flowire-exact:latest
+    container_name: flowire-exact-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+    environment:
+      BENCH_DIR: /home/frappe/frappe-bench
+      RUN_SETUP: "1"
+      FRAPPE_BRANCH: ${FRAPPE_BRANCH:-version-16}
+      FRAPPE_PYTHON: ${FRAPPE_PYTHON:-3.14.11}
+      FRAPPE_NODE: ${FRAPPE_NODE:-v24.24.0}
+      SITE_NAME: ${SITE_NAME:-flowire-exact.local}
+      SITE_ALIASES: ${SITE_ALIASES:-localhost,127.0.0.1}
+      SITE_HOST_NAME: ${SITE_HOST_NAME:-http://localhost:3011}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-Administrator}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required (.env)}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@flowire-exact.local}
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required (.env)}
+      SITE_DB_PASSWORD: ${SITE_DB_PASSWORD:-}
+      REDIS_CACHE: redis://redis-cache:6379
+      REDIS_QUEUE: redis://redis-queue:6379
+      FLOWIRE_SRC: /opt/flowire-src
+      FRAPPE_REF: ${FRAPPE_REF:?FRAPPE_REF is required (.env)}
+      ERPNEXT_REF: ${ERPNEXT_REF:?ERPNEXT_REF is required (.env)}
+      CRM_REF: ${CRM_REF:?CRM_REF is required (.env)}
+      HRMS_REF: ${HRMS_REF:?HRMS_REF is required (.env)}
+    volumes:
+      - bench-data:/home/frappe/frappe-bench
+      - type: bind
+        source: ${FLOWIRE_SRC_DIR:?FLOWIRE_SRC_DIR is required (.env)}
+        target: /opt/flowire-src
+        read_only: true
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/method/ping || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 120
+      start_period: 1800s
+    networks:
+      - exact-net
+
+  worker:
+    image: flowire-exact:latest
+    container_name: flowire-exact-worker
+    # Uses the image built by the `frappe` service — never pull it (not on a registry).
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      frappe:
+        condition: service_healthy
+    environment:
+      BENCH_DIR: /home/frappe/frappe-bench
+      RUN_SETUP: "0"
+      SITE_NAME: ${SITE_NAME:-flowire-exact.local}
+    volumes:
+      - bench-data:/home/frappe/frappe-bench
+    command: ["bench", "worker", "--queue", "short,default,long"]
+    networks:
+      - exact-net
+
+  scheduler:
+    image: flowire-exact:latest
+    container_name: flowire-exact-scheduler
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      frappe:
+        condition: service_healthy
+    environment:
+      BENCH_DIR: /home/frappe/frappe-bench
+      RUN_SETUP: "0"
+      SITE_NAME: ${SITE_NAME:-flowire-exact.local}
+    volumes:
+      - bench-data:/home/frappe/frappe-bench
+    command: ["bench", "schedule"]
+    networks:
+      - exact-net
+
+  socketio:
+    image: flowire-exact:latest
+    container_name: flowire-exact-socketio
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      frappe:
+        condition: service_healthy
+    environment:
+      BENCH_DIR: /home/frappe/frappe-bench
+      RUN_SETUP: "0"
+      SITE_NAME: ${SITE_NAME:-flowire-exact.local}
+    volumes:
+      - bench-data:/home/frappe/frappe-bench
+    command: ["bench", "socketio"]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - node -e "require('net').connect(9000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 180s
+    networks:
+      - exact-net
+
+  # Only published entry point. Web on ${FRAPPE_PORT}, realtime on ${SOCKETIO_PORT}.
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: flowire-exact-proxy
+    restart: unless-stopped
+    depends_on:
+      frappe:
+        condition: service_healthy
+      socketio:
+        condition: service_healthy
+    environment:
+      SITE_NAME: ${SITE_NAME:-flowire-exact.local}
+      FRAPPE_UPSTREAM: frappe:8000
+    ports:
+      - "${FRAPPE_PORT:-3011}:80"
+      - "${SOCKETIO_PORT:-9001}:9000"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf.template:ro
+      - ./nginx-entrypoint.sh:/opt/nginx-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/opt/nginx-entrypoint.sh"]
+    networks:
+      - exact-net
+
+volumes:
+  db-data:
+  redis-queue-data:
+  bench-data:
+
+networks:
+  exact-net:
+    driver: bridge
