@@ -11,6 +11,7 @@ from flowire.flowire.project_costing import (
 	_aggregate_executive_projects,
 	_executive_employee_utilization,
 	_mapped_sales_order,
+	_project_contract_value,
 	_timesheet_rate_issues,
 	apply_employee_cost_rates,
 	calculate_available_hours,
@@ -19,6 +20,33 @@ from flowire.flowire.project_costing import (
 
 
 class TestProjectCostingCalculations(IntegrationTestCase):
+	def test_a_purchase_order_is_never_the_contract_value(self):
+		"""The contract is the submitted sales order, else the value the project was created
+		with: a purchase order is money out and is already the project's purchase cost."""
+		# Sales orders: none. Purchase orders: 27,702,000 (the old fallback would take this).
+		sums = iter([0, 27702000])
+		with (
+			patch(
+				"flowire.flowire.project_costing._sum_sql",
+				side_effect=lambda *args, **kwargs: next(sums, 0),
+			),
+			patch(
+				"flowire.flowire.project_costing.frappe.db.get_value",
+				return_value=58900000,
+			),
+		):
+			self.assertEqual(_project_contract_value("PROJ-0002", None), 58900000)
+
+	def test_a_submitted_sales_order_is_the_contract_value(self):
+		with (
+			patch("flowire.flowire.project_costing._sum_sql", return_value=1000),
+			patch(
+				"flowire.flowire.project_costing.frappe.db.get_value",
+				return_value=58900000,
+			),
+		):
+			self.assertEqual(_project_contract_value("PROJ-0002", None), 1000)
+
 	def test_mapped_sales_order_copies_the_opportunity_items(self):
 		# ERPNext 16 has no opportunity -> sales order mapper, so the draft is built here.
 		order = _mapped_sales_order(
@@ -342,7 +370,6 @@ class TestProjectCostingCalculations(IntegrationTestCase):
 				"flowire.flowire.project_costing._bulk_contract_value",
 				return_value={"PROJECT-1": 1000, "PROJECT-2": 800},
 			),
-			patch("flowire.flowire.project_costing._bulk_purchase_order_value", return_value={}),
 			patch(
 				"flowire.flowire.project_costing._bulk_revenue",
 				return_value={"PROJECT-1": 500, "PROJECT-2": 400},
@@ -357,7 +384,6 @@ class TestProjectCostingCalculations(IntegrationTestCase):
 				},
 			),
 			patch("flowire.flowire.project_costing._bulk_progress", return_value={}),
-			patch("flowire.flowire.project_costing._bulk_estimates", return_value={}),
 			patch(
 				"flowire.flowire.project_costing._executive_employee_utilization",
 				return_value={"utilization_percentage": 25},
@@ -381,6 +407,7 @@ class TestProjectCostingCalculations(IntegrationTestCase):
 				"expected_start_date",
 				"expected_end_date",
 				"sales_order",
+				"estimated_costing",
 			],
 			order_by="name asc",
 			limit_page_length=0,

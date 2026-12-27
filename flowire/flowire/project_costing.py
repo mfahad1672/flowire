@@ -75,9 +75,10 @@ def _project_contract_value(project: str, sales_order: str | None) -> float:
 		""",
 		(project, project, sales_order or ""),
 	)
-	# A project won on a purchase order alone still has a contract value; without this
-	# fallback expected profit would read as a full loss.
-	return order_value or _project_purchase_order_value(project) or _project_confirmed_value(project)
+	# A purchase order is money going out — the same rows are the project's purchase cost —
+	# so it can never stand in for the value the job was won at. The contract is the
+	# submitted sales order, else the value the project was created with.
+	return order_value or _project_confirmed_value(project)
 
 
 def _project_confirmed_value(project: str) -> float:
@@ -87,22 +88,6 @@ def _project_confirmed_value(project: str) -> float:
 	can never contradict the documents that back it.
 	"""
 	return flt(frappe.db.get_value("Project", project, "estimated_costing"))
-
-
-def _project_purchase_order_value(project: str) -> float:
-	return _sum_sql(
-		"""
-		SELECT SUM(poi.base_net_amount)
-		FROM `tabPurchase Order Item` poi
-		INNER JOIN `tabPurchase Order` po ON po.name = poi.parent
-		WHERE po.docstatus = 1
-			AND (
-				poi.project = %s
-				OR (COALESCE(poi.project, '') = '' AND po.project = %s)
-			)
-		""",
-		(project, project),
-	)
 
 
 def _project_revenue(project: str) -> float:
@@ -439,28 +424,6 @@ def _bulk_contract_value(start_date=None, end_date=None) -> dict:
 	)
 
 
-def _bulk_purchase_order_value(start_date=None, end_date=None) -> dict:
-	"""Submitted Purchase Order value, by line project → order project.
-
-	Only used for projects without a sales order: a project won on a PO alone still has a
-	contract value, so expected profit cannot read as a full loss.
-	"""
-	values: dict = {}
-	window = _window_clause("po.transaction_date", start_date, end_date, values)
-	return _grouped_totals(
-		f"""
-		SELECT
-			COALESCE(NULLIF(poi.project, ''), po.project) AS project,
-			SUM(poi.base_net_amount) AS total
-		FROM `tabPurchase Order Item` poi
-		INNER JOIN `tabPurchase Order` po ON po.name = poi.parent
-		WHERE po.docstatus = 1{window}
-		GROUP BY 1
-		""",
-		values,
-	)
-
-
 def _bulk_revenue(start_date=None, end_date=None) -> dict:
 	values: dict = {}
 	window = _window_clause("si.posting_date", start_date, end_date, values)
@@ -624,7 +587,6 @@ def _company_projects_financials(company: str) -> list[dict]:
 		return []
 
 	contract = _bulk_contract_value()
-	purchase_order_value = _bulk_purchase_order_value()
 	revenue = _bulk_revenue()
 	purchase = _bulk_purchase_cost()
 	expense = _bulk_expense_cost()
@@ -644,7 +606,6 @@ def _company_projects_financials(company: str) -> list[dict]:
 				project,
 				currency=currency,
 				contract_value=contract.get(project.name)
-				or purchase_order_value.get(project.name)
 				or flt(project.get("estimated_costing"))
 				or 0,
 				actual_revenue=revenue.get(project.name, 0),

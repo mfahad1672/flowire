@@ -39,3 +39,8 @@ flowire.patches.v1_0.migrate_opportunity_guarantees
 # Quoting was dropped from the CRM: the gate no longer asks for custom_final_quotation,
 # so an existing reqd=1 Custom Field would otherwise still block the Contract save.
 flowire.patches.v1_0.demote_final_quotation_field
+
+# Projects whose only document was a purchase order had that order's value stored as their
+# contract value — the same rows that are their purchase cost. Recompute the stored field with
+# the corrected rule (submitted sales order, else the value the project was created with).
+flowire.patches.v1_0.refresh_project_contract_values

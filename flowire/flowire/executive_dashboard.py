@@ -32,7 +32,6 @@ from flowire.flowire.project_costing import (
 	_bulk_labor_cost,
 	_bulk_progress,
 	_bulk_purchase_cost,
-	_bulk_purchase_order_value,
 	_executive_employee_utilization,
 	_get_period,
 	_grouped_totals,
@@ -483,6 +482,7 @@ def _project_rows(company: str, start_date, end_date, as_of: str) -> list[dict]:
 		"sales_order",
 		"expected_start_date",
 		"expected_end_date",
+		"estimated_costing",
 	]
 	if frappe.db.has_column("Project", "custom_opportunity"):
 		fields.append("custom_opportunity")
@@ -500,7 +500,6 @@ def _project_rows(company: str, start_date, end_date, as_of: str) -> list[dict]:
 		return []
 
 	contract = _bulk_contract_value(start_date, end_date)
-	po_value = _bulk_purchase_order_value(start_date, end_date)
 	labor = _bulk_labor_cost(start_date, end_date)
 	purchase = _bulk_purchase_cost(start_date, end_date)
 	expense = _bulk_expense_cost(start_date, end_date)
@@ -527,7 +526,9 @@ def _project_rows(company: str, start_date, end_date, as_of: str) -> list[dict]:
 		sales_row = sales.get(project.name) or {}
 		purchase_row = purchases.get(project.name) or {}
 		invoiced = flt(sales_row.get("gross")) - flt(sales_row.get("credit_notes"))
-		sale = contract.get(project.name) or po_value.get(project.name, 0)
+		# The contract is the submitted sales order, else the value the project was created
+		# with. A purchase order is never a contract: it is this project's purchase cost.
+		sale = contract.get(project.name) or flt(project.get("estimated_costing"))
 		progress_row = progress.get(project.name) or {}
 		total_tasks = flt(progress_row.get("total"))
 
