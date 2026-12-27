@@ -576,3 +576,63 @@ active on both; neither database was migrated (nothing schema-level changed).
 
 **Rollback.** `git -C apps/flowire checkout ae784bf && sudo systemctl restart frappe-bench-v16`
 (brings the PO Attachment gate requirement back; no data to undo).
+
+## Deploy 2026-12-27 11:59 — flowire `30d90ae` -> `72e2a3a` (PO fallback removed from contract value; both sites migrated)
+
+**Why.** `72e2a3a` *refactor(project-costing): remove purchase order fallback for contract value*:
+the contract value is the submitted Sales Order, else the value the project was created with
+(`estimated_costing`). A Purchase Order is money going out — it is the project's purchase cost —
+so it can never stand in for the contract value. `executive_dashboard.py` uses the same rule.
+
+**Scope.** Python only (`project_costing.py`, `executive_dashboard.py`, tests) **plus a new patch**
+`flowire.patches.v1_0.refresh_project_contract_values` (`patches.txt` changed) — so `bench migrate`
+was required on both sites. No JS/CSS/doctype/field/fixture changed: **no `bench build`**.
+
+```text
+cd ~/frappe-bench-v16
+B=/home/adminnoadmin/.local/bin/bench
+
+$B --site verp.netlogg.ai backup --with-files         # 20261227_115859 (1.5 MiB db, 7.9 MiB files)
+$B --site flowirerp.netlogg.ai backup --with-files    # 20261227_115901 (1.4 MiB db, 3.0 MiB files)
+
+git -C apps/flowire fetch --depth 1 upstream feat/guarantee-document   # FETCH_HEAD 72e2a3a
+git -C apps/flowire checkout --detach FETCH_HEAD                       # HEAD 30d90ae -> 72e2a3a
+
+$B --site verp.netlogg.ai migrate        # patch refresh_project_contract_values  0.104s
+$B --site flowirerp.netlogg.ai migrate    # patch refresh_project_contract_values  0.018s
+$B --site verp.netlogg.ai clear-cache
+$B --site flowirerp.netlogg.ai clear-cache
+sudo systemctl restart frappe-bench-v16   # -> active
+```
+
+**flowirerp had pending ERPNext patches too.** Its database had not been migrated since the last
+deploy that touched it, so this migrate also ran the queued erpnext v16 patches
+(`restore_in_words_print_defaults`, `restore_auto_reconciliation_job`,
+`update_operation_status_for_upstream_process_loss`, the index drops, `round_open_job_card_required_qty`,
+`restrict_company_address_flag`) and `flowire.patches.v1_0.demote_final_quotation_field` — all `Success`.
+`verp.netlogg.ai` ran only the new flowire patch.
+
+**Verification (run on the VM, 2026-12-27).**
+
+```text
+bench version                     flowire 0.1.0 HEAD (72e2a3a)
+git -C apps/flowire status        clean apart from the untracked .bak-2026-12-08-0731
+Patch Log verp                    flowire.patches.v1_0.refresh_project_contract_values @ 11:59:11
+Patch Log flowirerp               flowire.patches.v1_0.refresh_project_contract_values @ 11:59:30
+Projects verp                     1 — PROJ-0002 custom_contract_value 58900000 = estimated_costing 58900000
+Projects flowirerp                0
+systemctl is-active               active
+journal (10 min) / web.error.log  0 tracebacks, 0 errors
+HTTP verp /api/method/ping        200
+HTTP flowirerp /api/method/ping   200 (4.193.107.21:8086)
+HTTP CRM :8084/login              200 (307 from /) · :8087 login 200 · :8086 login 200
+```
+
+**Frontend.** No frontend rebuild or redeploy — the Next.js apps on `:8084` / `:8087` were not
+touched. What changes for the UI is data only: a project with no submitted Sales Order now shows
+its `estimated_costing` as contract value instead of its Purchase Order value, and the stored
+`custom_contract_value` was refreshed by the patch.
+
+**Rollback.** Code: `git -C apps/flowire checkout 30d90ae && sudo systemctl restart frappe-bench-v16`.
+The patch rewrote `custom_contract_value` on Project rows, so a full rollback is the
+`20261227_115859` (verp) / `20261227_115901` (flowirerp) backup restore.
